@@ -7,8 +7,10 @@
 
 const VALID_STATUSES = new Set(['ACTIVE', 'ESCAPED', 'FAILED', 'SURRENDERED']);
 
+const DEFAULT_FIREBASE_URL = 'https://vault0-6bc43-default-rtdb.firebaseio.com';
+
 function getFirebaseBaseUrl() {
-  const raw = (process.env.FIREBASE_DATABASE_URL || '').trim();
+  const raw = (process.env.FIREBASE_DATABASE_URL || DEFAULT_FIREBASE_URL).trim();
   if (!raw) return '';
   return raw.replace(/\/+$/, '');
 }

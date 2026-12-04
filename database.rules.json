@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "vaultZero": {
+      "teams": {
+        ".read": true,
+        "$teamId": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['teamId', 'teamName', 'status', 'sealsCleared', 'points', 'elapsedSeconds'])",
+          "teamId": {
+            ".validate": "newData.isString() && newData.val() == $teamId && newData.val().length >= 1 && newData.val().length <= 64"
+          },
+          "teamName": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
+          },
+          "members": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "teamCode": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "gameNumber": {
+            ".validate": "newData.isNumber() && newData.val() == 3"
+          },
+          "gameName": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "status": {
+            ".validate": "newData.isString() && (newData.val() == 'ACTIVE' || newData.val() == 'ESCAPED' || newData.val() == 'FAILED' || newData.val() == 'SURRENDERED')"
+          },
+          "reason": {
+            ".validate": "newData.isString() && newData.val().length <= 140"
+          },
+          "sealsCleared": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+          },
+          "points": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+          },
+          "hintsUsed": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20"
+          },
+          "elapsedSeconds": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "updatedAtMs": {
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "eventEnded": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.isBoolean()"
+      }
+    }
+  }
+}

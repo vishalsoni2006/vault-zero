@@ -9,7 +9,7 @@
  *   Leave databaseURL empty below and the game will route automatically via /api/leaderboard.
  */
 window.VAULT_FIREBASE_CONFIG = {
-  databaseURL: '',
+  databaseURL: 'https://vault0-6bc43-default-rtdb.firebaseio.com',
   leaderboardPath: 'vaultZero/teams',
   eventStatePath: 'vaultZero/eventEnded'
 };
