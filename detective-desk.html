@@ -64,6 +64,9 @@
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 13h12M4 13V8h2.5v5M7.25 13V4h2.5v9M10.5 13V6H13v7"/></svg>
         <span>Leaderboard</span>
       </button>
+      <button type="button" class="leaderboard-nav-btn" id="playerLogoutBtn" onclick="playerLogout()">
+        <span>Logout</span>
+      </button>
     </div>
   </header>
 
@@ -848,6 +851,7 @@
         </dl>
       </div>
       <div class="dossier-footer">
+        <button type="button" class="desk-action-btn" onclick="playerLogout()">Logout</button>
         <button type="button" class="desk-action-btn" onclick="openLeaderboardModal()">View Leaderboard</button>
         <button type="button" class="desk-action-btn primary" onclick="refreshLeaderboardFromServer()">Check Game Status</button>
       </div>
@@ -1013,7 +1017,8 @@
         </div>
       </div>
 
-      <div class="dossier-footer" id="waitHallFooter" style="display: none;">
+      <div class="dossier-footer" id="waitHallFooter">
+        <button type="button" class="desk-action-btn" onclick="playerLogout()">Logout</button>
         <a href="#" class="desk-action-btn primary" id="portalReturnLink" style="text-decoration: none; display: none;">Return to Event Portal</a>
       </div>
     </div>

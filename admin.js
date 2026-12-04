@@ -288,14 +288,32 @@
     }
   };
 
-  window.adminLogout = function () {
+  window.adminLogout = function (redirectToLogin = false) {
     AdminState.token = '';
     AdminState.username = '';
     clearInterval(AdminState.pollTimer);
     clearInterval(AdminState.clockTimer);
-    try { sessionStorage.removeItem(ADMIN_TOKEN_KEY); } catch (_) {}
+    try {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch (_) {}
+
+    const userIn = document.getElementById('adminUsernameInput');
+    const pwIn = document.getElementById('adminPasswordInput');
+    const pwModal = document.getElementById('changePwModal');
+    if (userIn) userIn.value = '';
+    if (pwIn) pwIn.value = '';
+    if (pwModal) pwModal.style.display = 'none';
+    setFeedback('adminLoginFeedback', redirectToLogin ? 'Signed out cleanly.' : '', '');
+
     document.getElementById('adminDashboard').style.display = 'none';
     document.getElementById('adminLoginGate').style.display = 'flex';
+
+    if (redirectToLogin) {
+      const path = (window.location && window.location.pathname) ? window.location.pathname : '';
+      const proto = (window.location && window.location.protocol) ? window.location.protocol : '';
+      window.location.href = (proto === 'file:' || path.endsWith('.html')) ? 'detective-desk.html' : '/';
+    }
   };
 
   function openDashboard() {

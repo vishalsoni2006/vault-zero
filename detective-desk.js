@@ -910,16 +910,20 @@
         wireCutAttemptsLeft: 2,
         updatedAt: Date.now()
       };
-      const putTeam = await fetch(teamUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(initialTeam)
-      });
+      const [putTeam, gsRes] = await Promise.all([
+        fetch(teamUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(initialTeam)
+        }),
+        fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
+      ]);
       if (!putTeam.ok) {
         return { ok: false, error: 'Failed to create team score record in Firebase.' };
       }
+      const gsData = gsRes.ok ? await gsRes.json() : null;
       State.storageMode = 'Firebase Direct';
-      return { ok: true, payload: initialTeam };
+      return { ok: true, gameState: gsData || undefined, payload: initialTeam };
     }
 
     const [aRes, tRes, gRes] = await Promise.all([
@@ -1080,10 +1084,12 @@
           redirectToAdminPortal(json.token, json.username || enteredName, 'api');
           return;
         }
+        const hasAppAuthError = apiRes.status >= 400 && apiRes.status < 500 && apiRes.status !== 405
+          && !(apiRes.status === 404 && !String(json && json.error || '').includes('Team not found'));
         if (json && json.mode === 'firebase-rtdb') {
           State.storageMode = 'Firebase Synced';
           result = json;
-        } else if (!apiRes.ok && json && json.error) {
+        } else if (hasAppAuthError && json && json.error) {
           result = json;
         }
       } catch (_) {}
@@ -1117,6 +1123,71 @@
   };
 
   window.registerTeamAndStart = window.submitTeamAuth;
+
+  window.playerLogout = function () {
+    if (State.teamEntered && !State.gameEndedForTeam && !State.hostLocked) {
+      upsertTeamRecord('ACTIVE', 'Signed out (paused)', true);
+    }
+
+    State.teamEntered = false;
+    State.proctorAckPending = false;
+    State.gameEndedForTeam = false;
+    State.teamId = `t_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    State.teamName = 'Pending Check-In';
+    State.teamMembers = '';
+    State.currentLevel = 1;
+    State.maxUnlockedLevel = 1;
+    State.sealsCleared = 0;
+    State.points = STARTING_POINTS;
+    State.purchasedHints.clear();
+    State.hintsPaidCount = 0;
+    State.elapsedSeconds = 0;
+    State.tabSwitchWarnings = 0;
+    State.safeCracked = false;
+    State.attemptsLeft = 6;
+    State.riddleSolved = false;
+    State.riddleAttemptsLeft = 4;
+    State.cellFound = false;
+    State.weighsRemaining = 2;
+    State.cellDeclareAttemptsLeft = 2;
+    State.fuseBoxOpen = false;
+    State.fuseLatchAttemptsLeft = 3;
+    State.fuseCountdown = 60;
+    State.wireCut = false;
+    State.wireCutAttemptsLeft = 2;
+    clearInterval(State.timerInterval);
+    clearInterval(State.fuseTimerInterval);
+    clearTimeout(State.pollTimeout);
+    clearTimeout(State.syncTimer);
+    State.timerInterval = null;
+    State.fuseTimerInterval = null;
+
+    if (typeof document !== 'undefined' && isDocumentFullscreen() && typeof document.exitFullscreen === 'function') {
+      try { document.exitFullscreen(); } catch (_) {}
+    }
+
+    try {
+      localStorage.removeItem(LAST_TEAM_NAME_KEY);
+      sessionStorage.removeItem('p0_vault_zero_admin_token');
+    } catch (_) {}
+
+    ['hostStandbyOverlay', 'fullscreenGateOverlay', 'proctorWarningOverlay', 'endGameWaitOverlay', 'liveLeaderboardModalOverlay'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+
+    const nameIn = document.getElementById('teamNameInput');
+    const pwIn = document.getElementById('teamPasswordInput');
+    const memIn = document.getElementById('teamMembersInput');
+    if (nameIn) nameIn.value = '';
+    if (pwIn) pwIn.value = '';
+    if (memIn) memIn.value = '';
+    window.setTeamAuthMode('login');
+    setInlineMessage('teamEntryFeedback', 'Signed out. Enter Team or Admin credentials to continue.', '');
+
+    const entryOverlay = document.getElementById('teamEntryOverlay');
+    if (entryOverlay) entryOverlay.style.display = 'flex';
+  };
 
   function applyHostPayload(payload) {
     if (!payload || typeof payload !== 'object') return;
