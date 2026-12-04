@@ -694,6 +694,110 @@
     setInlineMessage('teamEntryFeedback', '', '');
   };
 
+  function setActiveStationTab(lvl) {
+    State.currentLevel = lvl;
+    for (let i = 1; i <= 4; i++) {
+      const tab = document.getElementById(`tabLvl${i}`);
+      const panel = document.getElementById(`corkLvl${i}`);
+      if (tab) tab.classList.toggle('active', i === lvl);
+      if (panel) panel.classList.toggle('active', i === lvl);
+    }
+    if (typeof window.cancelSurrenderConfirm === 'function') {
+      window.cancelSurrenderConfirm();
+    }
+  }
+
+  function resetConsoleToLevelOne() {
+    State.currentLevel = 1;
+    State.maxUnlockedLevel = 1;
+    State.sealsCleared = 0;
+    State.points = STARTING_POINTS;
+    State.purchasedHints.clear();
+    State.hintsPaidCount = 0;
+    State.elapsedSeconds = 0;
+    State.tabSwitchWarnings = 0;
+    State.safeCracked = false;
+    State.attemptsLeft = 6;
+    State.currentDigits = [];
+    State.riddleSolved = false;
+    State.riddleAttemptsLeft = 4;
+    State.tumblerIndices = [0, 0, 0];
+    State.cellFound = false;
+    State.weighsRemaining = 2;
+    State.weighLogs = [];
+    State.cellDeclareAttemptsLeft = 2;
+    State.fuseBoxOpen = false;
+    State.fuseLatchAttemptsLeft = 3;
+    State.fuseCountdown = 60;
+    State.wireCut = false;
+    State.wireCutAttemptsLeft = 2;
+
+    for (let i = 1; i <= 4; i++) {
+      const key = `seal${i}`;
+      if (SEAL_SCHEMATICS[key]) {
+        SEAL_SCHEMATICS[key].unlocked = false;
+        SEAL_SCHEMATICS[key].status = i === 1 ? 'ACTIVE' : 'LOCKED';
+      }
+      const card = document.getElementById(`cardSeal${i}`);
+      const badge = document.getElementById(`badgeSeal${i}`);
+      const tab = document.getElementById(`tabLvl${i}`);
+      const note = document.getElementById(`noteSeal${i}`);
+      if (card) {
+        card.classList.remove('unlocked-seal');
+        card.classList.toggle('locked-folio', i > 1);
+      }
+      if (badge) badge.textContent = i === 1 ? 'ACTIVE' : 'LOCKED';
+      if (tab) {
+        tab.classList.remove('completed');
+        tab.classList.toggle('locked', i > 1);
+        tab.disabled = i > 1;
+        const lockSvg = tab.querySelector('.tab-lock-icon');
+        if (lockSvg) lockSvg.style.display = i > 1 ? 'inline-block' : 'none';
+      }
+      if (note) {
+        note.classList.remove('done');
+        note.innerHTML = `<span class="box-mark"></span> ${SEAL_LEDGER_LABELS[i] || `0${i}. Sealed`}`;
+      }
+      [1, 2].forEach((hNum) => {
+        const hBox = document.getElementById(`hintBox${i}_${hNum}`);
+        const hBtn = document.getElementById(`btnHint${i}_${hNum}`);
+        if (hBox) hBox.style.display = 'none';
+        if (hBtn) {
+          hBtn.classList.remove('owned');
+          const cost = HINT_COSTS[hNum] || 50;
+          hBtn.textContent = i === 4
+            ? (hNum === 1 ? `Color Hint (-${cost} PTS)` : `Wire Hint (-${cost} PTS)`)
+            : `Hint ${hNum} (-${cost} PTS)`;
+        }
+      });
+    }
+
+    ['safeUnlockedMemo', 'lvl2UnlockedDossier', 'lvl3UnlockedDossier', 'fuseBoxInnerChamber'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    const outer = document.getElementById('fuseBoxOuterShell');
+    if (outer) outer.style.display = 'flex';
+    const sealsEl = document.getElementById('sealsCountDisplay');
+    if (sealsEl) sealsEl.textContent = '0 / 4';
+    const clockEl = document.getElementById('escapeClockDisplay');
+    if (clockEl) clockEl.textContent = '00:00';
+    const safeAtt = document.getElementById('safeAttemptsRemaining');
+    if (safeAtt) safeAtt.textContent = '6 / 6';
+    const ridAtt = document.getElementById('riddleAttemptsRemaining');
+    if (ridAtt) ridAtt.textContent = '4 / 4';
+    const weighEl = document.getElementById('deskWeighsRemaining');
+    if (weighEl) weighEl.textContent = '2 / 2';
+    const declEl = document.getElementById('scaleDeclareAttempts');
+    if (declEl) declEl.textContent = '2 / 2';
+    const latchEl = document.getElementById('fuseStage1Attempts');
+    if (latchEl) latchEl.textContent = '3 / 3';
+    const cutEl = document.getElementById('wireCutAttempts');
+    if (cutEl) cutEl.textContent = '2 / 2';
+
+    setActiveStationTab(1);
+  }
+
   function restoreStationProgressUI(data) {
     // 1. Restore purchased hints
     const hintsList = Array.isArray(data.purchasedHints) ? data.purchasedHints : [];
@@ -781,6 +885,8 @@
   }
 
   function activateAuthenticatedTeam(teamData, gameState) {
+    resetConsoleToLevelOne();
+
     if (gameState) {
       applyRemoteGameState(gameState, gameState.status === 'ENDED');
     }
@@ -801,18 +907,7 @@
     } catch (_) {}
 
     restoreStationProgressUI(teamData);
-    // Proctor listeners: fullscreen enforcement & tab-switch detection
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
-      document.addEventListener(ev, syncProctorOverlays);
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) handleTabSwitchViolation();
-    });
-  }
-  window.addEventListener('blur', handleTabSwitchViolation);
-
-  updateAccountHud();
+    updateAccountHud();
 
     const pwEl = document.getElementById('teamPasswordInput');
     if (pwEl) pwEl.value = '';
@@ -848,7 +943,7 @@
       return;
     }
 
-    window.switchDeskLevel(State.maxUnlockedLevel);
+    setActiveStationTab(State.maxUnlockedLevel);
     evaluateHostLock();
     if (!State.hostLocked && State.proctorStrict) {
       requestGameFullscreen();
@@ -867,6 +962,9 @@
     const teamUrl = `${State.firebaseUrl}/${State.leaderboardPath}/${encodeURIComponent(teamId)}.json`;
 
     if (action === 'register') {
+      if (String(members || '').trim().length < 2) {
+        return { ok: false, error: 'Please enter team member names.' };
+      }
       const checkRes = await fetch(authUrl);
       if (checkRes.ok) {
         const existing = await checkRes.json();
@@ -1041,6 +1139,10 @@
       setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
       return;
     }
+    if (action === 'register' && !looksAdmin && enteredMembers.length < 2) {
+      setInlineMessage('teamEntryFeedback', 'Please enter team member names before continuing.', 'warn');
+      return;
+    }
     if (action === 'register' && !looksAdmin && (enteredPw.length < 4 || enteredPw.length > 64)) {
       setInlineMessage('teamEntryFeedback', 'Create a password between 4 and 64 characters.', 'warn');
       return;
@@ -1142,26 +1244,8 @@
     State.teamId = `t_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     State.teamName = 'Pending Check-In';
     State.teamMembers = '';
-    State.currentLevel = 1;
-    State.maxUnlockedLevel = 1;
-    State.sealsCleared = 0;
-    State.points = STARTING_POINTS;
-    State.purchasedHints.clear();
-    State.hintsPaidCount = 0;
-    State.elapsedSeconds = 0;
-    State.tabSwitchWarnings = 0;
-    State.safeCracked = false;
-    State.attemptsLeft = 6;
-    State.riddleSolved = false;
-    State.riddleAttemptsLeft = 4;
-    State.cellFound = false;
-    State.weighsRemaining = 2;
-    State.cellDeclareAttemptsLeft = 2;
-    State.fuseBoxOpen = false;
-    State.fuseLatchAttemptsLeft = 3;
-    State.fuseCountdown = 60;
-    State.wireCut = false;
-    State.wireCutAttemptsLeft = 2;
+    resetConsoleToLevelOne();
+    updateAccountHud();
     clearInterval(State.timerInterval);
     clearInterval(State.fuseTimerInterval);
     clearTimeout(State.pollTimeout);
@@ -1374,16 +1458,7 @@
     if (lvl > State.maxUnlockedLevel) {
       return;
     }
-    State.currentLevel = lvl;
-
-    for (let i = 1; i <= 4; i++) {
-      const tab = document.getElementById(`tabLvl${i}`);
-      const panel = document.getElementById(`corkLvl${i}`);
-      if (tab) tab.classList.toggle('active', i === lvl);
-      if (panel) panel.classList.toggle('active', i === lvl);
-    }
-
-    window.cancelSurrenderConfirm();
+    setActiveStationTab(lvl);
   };
 
   window.purchaseHint = function (level, hintNum) {
