@@ -60,6 +60,10 @@
         <span class="t-label">SEALS</span>
         <strong id="sealsCountDisplay">0 / 4</strong>
       </div>
+      <button type="button" class="leaderboard-nav-btn" id="openLeaderboardBtn" onclick="openLeaderboardModal()">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 13h12M4 13V8h2.5v5M7.25 13V4h2.5v9M10.5 13V6H13v7"/></svg>
+        <span>Leaderboard</span>
+      </button>
     </div>
   </header>
 
@@ -779,7 +783,36 @@
 
   </main>
 
-  <!-- Host Standby Gate (Shown only when external portal has not unlocked Game 3 yet) -->
+  <!-- Team Name Entry Gate (Prompts team before starting Station I) -->
+  <div class="suspect-modal-overlay" id="teamEntryOverlay" style="display: flex;">
+    <div class="dossier-modal-window" onclick="event.stopPropagation()">
+      <div class="dossier-header-strip">
+        <span class="dossier-badge">VAULT ZERO &middot; TEAM CHECK-IN</span>
+        <h2>Enter Team Name to Begin</h2>
+      </div>
+      <div class="login-body-box">
+        <p class="login-intro">
+          Enter your team name before starting Station I. Starting balance is <strong>500 PTS</strong>, each cleared station awards <strong>+100 PTS</strong>, and paid hints deduct from your account. Your progress syncs live to Firebase.
+        </p>
+        <div class="login-input-grid">
+          <div>
+            <label class="d-label" for="teamNameInput">TEAM NAME *</label>
+            <input type="text" id="teamNameInput" class="desk-text-input" placeholder="e.g. Cipher Squad" maxlength="36" autocomplete="off">
+          </div>
+          <div>
+            <label class="d-label" for="teamMembersInput">TEAM MEMBERS (OPTIONAL)</label>
+            <input type="text" id="teamMembersInput" class="desk-text-input" placeholder="e.g. Aryan, Meera, Kabir" maxlength="100" autocomplete="off">
+          </div>
+        </div>
+        <div class="console-inline-msg" id="teamEntryFeedback"></div>
+      </div>
+      <div class="dossier-footer">
+        <button type="button" class="desk-action-btn primary" onclick="registerTeamAndStart()">Begin Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Host Standby Gate (Shown only when external portal locks Game 3 behind Games 1 & 2) -->
   <div class="suspect-modal-overlay" id="hostStandbyOverlay" style="display: none;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
@@ -891,8 +924,12 @@
         <!-- Live / Official Standings Table -->
         <div class="leaderboard-panel">
           <div class="lb-head-row">
-            <h3>EVENT LEADERBOARD</h3>
+            <h3>EVENT LEADERBOARD <span class="lb-count-tag" id="waitTotalCount">(0 TEAMS)</span></h3>
             <span class="lb-rank-badge" id="myRankSummary">POSITION: PENDING</span>
+          </div>
+          <div class="lb-controls-row">
+            <input type="text" id="waitSearchInput" class="lb-search-input" placeholder="Search team or member..." oninput="onWaitFilterChange()">
+            <button type="button" class="lb-mini-btn" onclick="refreshLeaderboardFromServer()">Refresh</button>
           </div>
           <div class="lb-table-wrap">
             <table class="lb-table">
@@ -909,6 +946,11 @@
               <tbody id="waitLeaderboardBody"></tbody>
             </table>
           </div>
+          <div class="lb-pagination-row">
+            <button type="button" class="lb-mini-btn" id="waitPrevBtn" onclick="changeWaitPage(-1)">Prev</button>
+            <span class="lb-page-info" id="waitPageInfo">Page 1 of 1</span>
+            <button type="button" class="lb-mini-btn" id="waitNextBtn" onclick="changeWaitPage(1)">Next</button>
+          </div>
         </div>
       </div>
 
@@ -918,6 +960,75 @@
     </div>
   </div>
 
+  <!-- Live Leaderboard Modal (Accessible any time during play, scales to 500+ participants) -->
+  <div class="suspect-modal-overlay" id="liveLeaderboardModalOverlay" style="display: none;" onclick="closeLeaderboardModal(event)">
+    <div class="dossier-modal-window end-wait-window" onclick="event.stopPropagation()">
+      <button type="button" class="modal-close-btn" onclick="closeLeaderboardModal()" aria-label="Close leaderboard">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+
+      <div class="dossier-header-strip">
+        <span class="dossier-badge" id="lbSyncBadge">LIVE STANDINGS &middot; SYNCING</span>
+        <h2>Event Leaderboard</h2>
+      </div>
+
+      <div class="victory-content-box">
+        <div class="lb-pinned-mine" id="lbPinnedMine">
+          <span>Your Team: <strong id="lbMyTeamName">Not checked in</strong></span>
+          <span>Status: <strong id="lbMyTeamStatus">ACTIVE</strong></span>
+          <span>Points: <strong id="lbMyTeamPoints">500 PTS</strong></span>
+          <span>Rank: <strong id="lbMyTeamRank">PENDING</strong></span>
+        </div>
+
+        <div class="leaderboard-panel">
+          <div class="lb-head-row">
+            <h3>REGISTERED TEAMS <span class="lb-count-tag" id="lbTotalCount">(0 TEAMS)</span></h3>
+            <span class="lb-rank-badge" id="lbEventStatePill">EVENT LIVE</span>
+          </div>
+
+          <div class="lb-controls-row">
+            <input type="text" id="lbSearchInput" class="lb-search-input" placeholder="Search team or member..." oninput="onLbFilterChange()">
+            <select id="lbStatusFilter" class="lb-filter-select" onchange="onLbFilterChange()">
+              <option value="ALL">All Statuses</option>
+              <option value="ESCAPED">Escaped</option>
+              <option value="ACTIVE">Active</option>
+              <option value="FAILED">Locked Out</option>
+              <option value="SURRENDERED">Surrendered</option>
+            </select>
+            <button type="button" class="lb-mini-btn" onclick="refreshLeaderboardFromServer()">Refresh</button>
+          </div>
+
+          <div class="lb-table-wrap">
+            <table class="lb-table">
+              <thead>
+                <tr>
+                  <th>RANK</th>
+                  <th>TEAM</th>
+                  <th>STATUS</th>
+                  <th>SEALS</th>
+                  <th>POINTS</th>
+                  <th>TIME</th>
+                </tr>
+              </thead>
+              <tbody id="liveLeaderboardBody"></tbody>
+            </table>
+          </div>
+
+          <div class="lb-pagination-row">
+            <button type="button" class="lb-mini-btn" id="lbPrevBtn" onclick="changeLbPage(-1)">Prev</button>
+            <span class="lb-page-info" id="lbPageInfo">Page 1 of 1</span>
+            <button type="button" class="lb-mini-btn" id="lbNextBtn" onclick="changeLbPage(1)">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dossier-footer">
+        <button type="button" class="desk-action-btn primary" onclick="closeLeaderboardModal()">Return to Game</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="firebase-config.js"></script>
   <script src="detective-desk.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /**
  * VAULT ZERO — GAME 03 ESCAPE ENGINE
- * External Host Portal Integration (Team Roster, Points, Sequential Locks, Wait Hall)
+ * Mandatory Team Entry, Firebase RTDB / Vercel Edge Sync (500+ Scale), Sequential Locks & Wait Hall
  */
 
 (function () {
@@ -14,6 +14,7 @@
   const HINT_COSTS = { 1: 50, 2: 100 };
   const STARTING_POINTS = 500;
   const LEVEL_REWARD_POINTS = 100;
+  const PAGE_SIZE = 50;
 
   const SEAL_SCHEMATICS = {
     seal1: {
@@ -68,11 +69,23 @@
 
   const State = {
     teamId: `t_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
-    teamName: 'Assigned by Host',
-    teamMembers: 'Synced from Portal',
+    teamName: 'Pending Check-In',
+    teamMembers: '',
     teamCode: 'TEAM',
     returnUrl: '',
     hostLocked: false,
+    teamEntered: false,
+
+    firebaseUrl: '',
+    leaderboardPath: 'vaultZero/teams',
+    eventStatePath: 'vaultZero/eventEnded',
+    storageMode: 'Local Session',
+    eventEndedRemote: false,
+    cachedTeams: [],
+    lbPage: 1,
+    waitPage: 1,
+    pollTimeout: null,
+    syncTimer: null,
 
     currentLevel: 1,
     maxUnlockedLevel: 1,
@@ -83,7 +96,6 @@
     startTime: Date.now(),
     elapsedSeconds: 0,
     timerInterval: null,
-    waitSyncInterval: null,
     gameEndedForTeam: false,
 
     // Level 1: Airlock Safe (6 attempts)
@@ -123,9 +135,26 @@
   };
 
   // ==========================================
-  // SAFE STORAGE HELPERS
+  // STORAGE, FIREBASE & SCALABLE SYNC HELPERS
   // ==========================================
-  function readLeaderboard() {
+  let syncChannel = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      syncChannel = new BroadcastChannel('vault_zero_sync');
+    }
+  } catch (_) {}
+
+  function sanitizeTeamId(raw) {
+    return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+  }
+
+  function makeTeamIdFromName(name) {
+    const slug = String(name || 'team').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'team';
+    const rand = Math.random().toString(36).slice(2, 7);
+    return `t_${slug}_${Date.now().toString(36)}_${rand}`;
+  }
+
+  function readLocalLeaderboard() {
     try {
       return JSON.parse(localStorage.getItem(LEADERBOARD_KEY) || '[]');
     } catch (_) {
@@ -133,13 +162,14 @@
     }
   }
 
-  function writeLeaderboard(list) {
+  function writeLocalLeaderboard(list) {
     try {
-      localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list.slice(0, 100)));
+      localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
     } catch (_) {}
   }
 
   function isEventEnded() {
+    if (State.eventEndedRemote) return true;
     try {
       return localStorage.getItem(EVENT_ENDED_KEY) === 'true';
     } catch (_) {
@@ -148,6 +178,7 @@
   }
 
   function setEventEndedFlag(ended) {
+    State.eventEndedRemote = Boolean(ended);
     try {
       localStorage.setItem(EVENT_ENDED_KEY, ended ? 'true' : 'false');
     } catch (_) {}
@@ -155,15 +186,29 @@
 
   function sortRecords(records) {
     return records.slice().sort((a, b) => {
-      if (b.sealsCleared !== a.sealsCleared) return b.sealsCleared - a.sealsCleared;
-      if (b.points !== a.points) return b.points - a.points;
-      return a.elapsedSeconds - b.elapsedSeconds;
+      if ((b.sealsCleared || 0) !== (a.sealsCleared || 0)) return (b.sealsCleared || 0) - (a.sealsCleared || 0);
+      if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
+      return (a.elapsedSeconds || 0) - (b.elapsedSeconds || 0);
     });
   }
 
-  function upsertTeamRecord(statusLabel, reason) {
-    const records = readLeaderboard();
-    const entry = {
+  function mergeTeamList(remoteList) {
+    const map = new Map();
+    readLocalLeaderboard().forEach((r) => {
+      if (r && r.teamId) map.set(r.teamId, r);
+    });
+    (remoteList || []).forEach((r) => {
+      if (!r || !r.teamId) return;
+      const existing = map.get(r.teamId);
+      if (!existing || (r.updatedAtMs || 0) >= (existing.updatedAtMs || 0)) {
+        map.set(r.teamId, r);
+      }
+    });
+    return sortRecords(Array.from(map.values()));
+  }
+
+  function buildCurrentEntry(statusLabel, reason) {
+    return {
       teamId: State.teamId,
       teamName: State.teamName,
       members: State.teamMembers,
@@ -176,13 +221,146 @@
       points: State.points,
       hintsUsed: State.hintsPaidCount,
       elapsedSeconds: State.elapsedSeconds,
-      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      updatedAtMs: Date.now()
     };
+  }
+
+  async function pushTeamToFirebase(entry, retryCount = 0) {
+    if (!State.teamEntered || !entry || !entry.teamName) return;
+    if (typeof fetch !== 'function') return;
+
+    // 1. Prefer Vercel serverless /api/leaderboard (scales cleanly via Edge + Firebase RTDB)
+    try {
+      const apiRes = await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry)
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data && data.mode === 'firebase-rtdb') {
+          State.storageMode = 'Firebase Synced';
+          updateSyncIndicators();
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // 2. Direct Firebase Realtime Database REST fallback if databaseURL configured client-side
+    if (State.firebaseUrl) {
+      const safeId = sanitizeTeamId(entry.teamId);
+      const targetUrl = `${State.firebaseUrl}/${State.leaderboardPath}/${encodeURIComponent(safeId)}.json`;
+      try {
+        const fbRes = await fetch(targetUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry)
+        });
+        if (fbRes.ok) {
+          State.storageMode = 'Firebase Direct';
+          updateSyncIndicators();
+          return;
+        }
+      } catch (_) {}
+    }
+
+    if (retryCount < 1 && entry.status !== 'ACTIVE') {
+      setTimeout(() => pushTeamToFirebase(entry, retryCount + 1), 1200);
+    }
+  }
+
+  function upsertTeamRecord(statusLabel, reason, immediate = false) {
+    if (!State.teamEntered) return;
+    const entry = buildCurrentEntry(statusLabel, reason);
+
+    const records = readLocalLeaderboard();
     const idx = records.findIndex((r) => r.teamId === State.teamId);
     if (idx >= 0) records[idx] = entry;
     else records.push(entry);
-    writeLeaderboard(records);
+    writeLocalLeaderboard(records);
+    State.cachedTeams = mergeTeamList(State.cachedTeams);
+
+    if (syncChannel) {
+      try { syncChannel.postMessage({ type: 'TEAM_UPDATE', entry }); } catch (_) {}
+    }
+
     notifyHostPortal(statusLabel === 'ACTIVE' ? 'VAULT_PROGRESS' : 'VAULT_FINISHED', entry);
+
+    clearTimeout(State.syncTimer);
+    if (immediate) {
+      pushTeamToFirebase(entry);
+    } else {
+      State.syncTimer = setTimeout(() => pushTeamToFirebase(entry), 600);
+    }
+  }
+
+  window.refreshLeaderboardFromServer = async function () {
+    let remoteTeams = null;
+
+    if (typeof fetch === 'function') {
+      try {
+        const apiRes = await fetch('/api/leaderboard');
+        if (apiRes.ok) {
+          const data = await apiRes.json();
+          if (data && data.mode === 'firebase-rtdb' && Array.isArray(data.teams)) {
+            remoteTeams = data.teams;
+            State.eventEndedRemote = Boolean(data.eventEnded);
+            State.storageMode = 'Firebase Synced';
+          }
+        }
+      } catch (_) {}
+
+      if (!remoteTeams && State.firebaseUrl) {
+        try {
+          const [tRes, eRes] = await Promise.all([
+            fetch(`${State.firebaseUrl}/${State.leaderboardPath}.json`),
+            fetch(`${State.firebaseUrl}/${State.eventStatePath}.json`)
+          ]);
+          if (tRes.ok) {
+            const obj = await tRes.json();
+            remoteTeams = obj && typeof obj === 'object'
+              ? Object.values(obj).filter((v) => v && v.teamId)
+              : [];
+            if (eRes.ok) {
+              const eVal = await eRes.json();
+              State.eventEndedRemote = eVal === true || eVal === 'true';
+            }
+            State.storageMode = 'Firebase Direct';
+          }
+        } catch (_) {}
+      }
+    }
+
+    State.cachedTeams = mergeTeamList(remoteTeams);
+    updateSyncIndicators();
+
+    if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') {
+      renderLiveLeaderboard();
+    }
+    if (document.getElementById('endGameWaitOverlay').style.display === 'flex') {
+      renderWaitingHall();
+    }
+  };
+
+  function scheduleJitteredPoll() {
+    clearTimeout(State.pollTimeout);
+    const lbOpen = document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex';
+    const waitOpen = document.getElementById('endGameWaitOverlay').style.display === 'flex';
+    if (!lbOpen && !waitOpen) return;
+
+    // 12s - 18s randomized jitter avoids 500-client thundering-herd spikes
+    const delayMs = 12000 + Math.floor(Math.random() * 6000);
+    State.pollTimeout = setTimeout(async () => {
+      await window.refreshLeaderboardFromServer();
+      scheduleJitteredPoll();
+    }, delayMs);
+  }
+
+  function updateSyncIndicators() {
+    const syncBadge = document.getElementById('lbSyncBadge');
+    if (syncBadge) {
+      syncBadge.textContent = `LIVE STANDINGS \u00B7 ${State.storageMode.toUpperCase()}`;
+    }
   }
 
   function notifyHostPortal(eventType, entry) {
@@ -294,16 +472,16 @@
     if (sealNum < 4) {
       unlockStationTab(sealNum + 1);
     }
-    upsertTeamRecord('ACTIVE', `Cleared Station ${sealNum}`);
+    upsertTeamRecord('ACTIVE', `Cleared Station ${sealNum}`, true);
   }
 
   // ==========================================
-  // HOST PORTAL INITIALIZATION & STANDBY GATE
+  // TEAM NAME CHECK-IN & HOST INITIALIZATION
   // ==========================================
   function normalizeMembers(raw) {
-    if (Array.isArray(raw)) return raw.filter(Boolean).join(', ') || 'Synced from Portal';
+    if (Array.isArray(raw)) return raw.filter(Boolean).join(', ');
     if (typeof raw === 'string' && raw.trim()) return raw.trim();
-    return 'Synced from Portal';
+    return '';
   }
 
   function sanitizeReturnUrl(raw) {
@@ -313,12 +491,47 @@
     return '';
   }
 
+  window.registerTeamAndStart = function () {
+    if (State.teamEntered) return;
+    const nameEl = document.getElementById('teamNameInput');
+    const membersEl = document.getElementById('teamMembersInput');
+    const enteredName = (nameEl ? nameEl.value : '').trim();
+    const enteredMembers = (membersEl ? membersEl.value : '').trim();
+
+    if (enteredName.length < 2) {
+      setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
+      return;
+    }
+
+    State.teamName = enteredName;
+    if (enteredMembers) State.teamMembers = enteredMembers;
+    if (!State.teamId || State.teamId.startsWith('t_17') || State.teamId.indexOf('_') === 1) {
+      State.teamId = makeTeamIdFromName(enteredName);
+    }
+    State.teamEntered = true;
+
+    const entryOverlay = document.getElementById('teamEntryOverlay');
+    if (entryOverlay) entryOverlay.style.display = 'none';
+
+    updateAccountHud();
+    if (!State.hostLocked && !State.gameEndedForTeam) {
+      startEscapeClock();
+      upsertTeamRecord('ACTIVE', 'Entered Station I', true);
+    }
+  };
+
   function applyHostPayload(payload) {
     if (!payload || typeof payload !== 'object') return;
-    if (payload.teamId) State.teamId = String(payload.teamId);
-    if (payload.teamName || payload.team) State.teamName = String(payload.teamName || payload.team).trim();
+    if (payload.teamId) State.teamId = sanitizeTeamId(payload.teamId);
+    if (payload.teamName || payload.team) {
+      State.teamName = String(payload.teamName || payload.team).trim();
+      const nameInput = document.getElementById('teamNameInput');
+      if (nameInput && !nameInput.value) nameInput.value = State.teamName;
+    }
     if (payload.members || payload.teamMembers) {
       State.teamMembers = normalizeMembers(payload.members || payload.teamMembers);
+      const memInput = document.getElementById('teamMembersInput');
+      if (memInput && !memInput.value) memInput.value = State.teamMembers;
     }
     if (payload.teamCode) State.teamCode = String(payload.teamCode).toUpperCase();
     const incomingPts = payload.points ?? payload.balance ?? payload.score;
@@ -327,6 +540,14 @@
     }
     if (payload.returnUrl) {
       State.returnUrl = sanitizeReturnUrl(payload.returnUrl);
+    }
+    if (payload.fbUrl || payload.firebaseUrl || payload.databaseURL) {
+      State.firebaseUrl = String(payload.fbUrl || payload.firebaseUrl || payload.databaseURL).trim().replace(/\/+$/, '');
+    }
+    if (payload.autoStart === true && State.teamName && State.teamName !== 'Pending Check-In' && !State.teamEntered) {
+      State.teamEntered = true;
+      const entryOverlay = document.getElementById('teamEntryOverlay');
+      if (entryOverlay) entryOverlay.style.display = 'none';
     }
     updateAccountHud();
   }
@@ -354,20 +575,35 @@
     if (overlay) {
       overlay.style.display = shouldLock ? 'flex' : 'none';
     }
-    if (!shouldLock && !State.timerInterval && !State.gameEndedForTeam) {
+    if (!shouldLock && State.teamEntered && !State.timerInterval && !State.gameEndedForTeam) {
       startEscapeClock();
-      upsertTeamRecord('ACTIVE', 'Game 03 initialized');
+      upsertTeamRecord('ACTIVE', 'Game 03 initialized', true);
     }
   }
 
   function loadHostContext() {
-    // 1. Read shared localStorage team context set by external host portal
+    // 1. Load static firebase-config.js defaults if set
+    try {
+      if (typeof window.VAULT_FIREBASE_CONFIG === 'object' && window.VAULT_FIREBASE_CONFIG) {
+        if (window.VAULT_FIREBASE_CONFIG.databaseURL) {
+          State.firebaseUrl = String(window.VAULT_FIREBASE_CONFIG.databaseURL).trim().replace(/\/+$/, '');
+        }
+        if (window.VAULT_FIREBASE_CONFIG.leaderboardPath) {
+          State.leaderboardPath = String(window.VAULT_FIREBASE_CONFIG.leaderboardPath).replace(/^\/+|\/+$/g, '');
+        }
+        if (window.VAULT_FIREBASE_CONFIG.eventStatePath) {
+          State.eventStatePath = String(window.VAULT_FIREBASE_CONFIG.eventStatePath).replace(/^\/+|\/+$/g, '');
+        }
+      }
+    } catch (_) {}
+
+    // 2. Read shared localStorage team context set by external host portal
     try {
       const savedTeam = JSON.parse(localStorage.getItem(ACTIVE_TEAM_KEY) || 'null');
       if (savedTeam) applyHostPayload(savedTeam);
     } catch (_) {}
 
-    // 2. Read URL query params passed by external portal
+    // 3. Read URL query params passed by external portal
     try {
       const params = new URLSearchParams(window.location.search);
       const urlPayload = {};
@@ -383,17 +619,22 @@
         urlPayload.points = params.get('points') || params.get('balance') || params.get('score');
       }
       if (params.get('returnUrl')) urlPayload.returnUrl = params.get('returnUrl');
+      if (params.get('fbUrl') || params.get('firebaseUrl')) {
+        urlPayload.fbUrl = params.get('fbUrl') || params.get('firebaseUrl');
+      }
       applyHostPayload(urlPayload);
     } catch (_) {}
 
+    State.cachedTeams = mergeTeamList([]);
     evaluateHostLock();
+    window.refreshLeaderboardFromServer();
   }
 
   function startEscapeClock() {
     clearInterval(State.timerInterval);
     State.startTime = Date.now();
     State.timerInterval = setInterval(() => {
-      if (State.gameEndedForTeam || State.hostLocked) return;
+      if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return;
       State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
       const el = document.getElementById('escapeClockDisplay');
       if (el) el.textContent = formatDuration(State.elapsedSeconds);
@@ -404,7 +645,7 @@
   // SEQUENTIAL NAVIGATION & PAID HINTS
   // ==========================================
   window.switchDeskLevel = function (lvl) {
-    if (State.gameEndedForTeam) return;
+    if (!State.teamEntered || State.gameEndedForTeam) return;
 
     if (lvl > State.maxUnlockedLevel) {
       return;
@@ -422,7 +663,7 @@
   };
 
   window.purchaseHint = function (level, hintNum) {
-    if (State.gameEndedForTeam || State.hostLocked) return;
+    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return;
     if (level > State.maxUnlockedLevel) return;
 
     const key = `${level}_${hintNum}`;
@@ -495,7 +736,7 @@
   // END OF GAME: SURRENDER / FAIL / VICTORY
   // ==========================================
   window.requestSurrenderConfirm = function () {
-    if (State.gameEndedForTeam) return;
+    if (!State.teamEntered || State.gameEndedForTeam) return;
     document.getElementById('surrenderInitBtn').style.display = 'none';
     document.getElementById('surrenderConfirmGroup').style.display = 'flex';
   };
@@ -518,7 +759,7 @@
     clearInterval(State.fuseTimerInterval);
 
     State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
-    upsertTeamRecord(outcome, reason);
+    upsertTeamRecord(outcome, reason, true);
 
     const headerStrip = document.getElementById('endWaitHeaderStrip');
     headerStrip.classList.remove('header-escaped', 'header-failed', 'header-surrendered');
@@ -528,7 +769,7 @@
       document.getElementById('endWaitBadge').textContent = 'ALL CONTAINMENT SEALS CLEARED';
       document.getElementById('endWaitTitle').textContent = 'Vault Zero: Escape Complete';
       document.getElementById('endWaitLead').textContent =
-        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Your team score and escape time are locked.`;
+        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Your team score and escape time are locked in Firebase.`;
     } else if (outcome === 'FAILED') {
       headerStrip.classList.add('header-failed');
       document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT TRIGGERED';
@@ -559,9 +800,60 @@
     }
 
     document.getElementById('endGameWaitOverlay').style.display = 'flex';
+    window.refreshLeaderboardFromServer();
+    scheduleJitteredPoll();
+  }
 
-    clearInterval(State.waitSyncInterval);
-    State.waitSyncInterval = setInterval(renderWaitingHall, 1500);
+  function renderPaginatedTable(opts) {
+    const ended = isEventEnded();
+    const sorted = sortRecords(State.cachedTeams);
+    const rankMap = new Map();
+    sorted.forEach((rec, i) => rankMap.set(rec.teamId, i + 1));
+
+    const query = (opts.searchText || '').trim().toLowerCase();
+    const statusFilter = opts.statusFilter || 'ALL';
+
+    const filtered = sorted.filter((rec) => {
+      if (statusFilter !== 'ALL' && rec.status !== statusFilter) return false;
+      if (!query) return true;
+      const hay = `${rec.teamName || ''} ${rec.members || ''}`.toLowerCase();
+      return hay.includes(query);
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const clampedPage = Math.max(1, Math.min(opts.page, totalPages));
+    const startIdx = (clampedPage - 1) * PAGE_SIZE;
+    const pageRows = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+    if (opts.totalEl) opts.totalEl.textContent = `(${sorted.length} TEAMS)`;
+    if (opts.pageInfoEl) opts.pageInfoEl.textContent = `Page ${clampedPage} of ${totalPages}`;
+    if (opts.prevBtn) opts.prevBtn.disabled = clampedPage <= 1;
+    if (opts.nextBtn) opts.nextBtn.disabled = clampedPage >= totalPages;
+
+    if (opts.tbodyEl) {
+      if (pageRows.length === 0) {
+        opts.tbodyEl.innerHTML = '<tr><td colspan="6">No matching teams found.</td></tr>';
+      } else {
+        opts.tbodyEl.innerHTML = pageRows
+          .map((rec) => {
+            const isMine = rec.teamId === State.teamId;
+            const globalRank = rankMap.get(rec.teamId);
+            const rankCell = ended ? `#${globalRank}` : 'WAIT';
+            return `<tr class="${isMine ? 'lb-row-mine' : ''}">
+              <td>${rankCell}</td>
+              <td>${escapeHtml(rec.teamName)}${isMine ? ' (YOU)' : ''}</td>
+              <td>${escapeHtml(rec.status)}</td>
+              <td>${rec.sealsCleared} / 4</td>
+              <td>${rec.points} PTS</td>
+              <td>${formatDuration(rec.elapsedSeconds)}</td>
+            </tr>`;
+          })
+          .join('');
+      }
+    }
+
+    const myRank = rankMap.get(State.teamId);
+    return { ended, totalTeams: sorted.length, myRank, clampedPage };
   }
 
   function renderWaitingHall() {
@@ -570,7 +862,6 @@
     const heading = document.getElementById('waitBannerHeading');
     const sub = document.getElementById('waitBannerSub');
     const rankSummary = document.getElementById('myRankSummary');
-    const tbody = document.getElementById('waitLeaderboardBody');
 
     if (ended) {
       banner.classList.remove('waiting');
@@ -582,41 +873,107 @@
       banner.classList.remove('concluded');
       banner.classList.add('waiting');
       heading.textContent = 'WAITING FOR EVENT COORDINATOR TO END GAME FOR ALL TEAMS';
-      sub.textContent = 'Your score is locked in the host portal. Official rank positions remain pending until the coordinator concludes the event for everyone.';
+      sub.textContent = 'Your score is synced. Official rank positions remain pending until the coordinator concludes the event for everyone.';
       rankSummary.classList.remove('official');
     }
 
-    const sorted = sortRecords(readLeaderboard());
-    const myIndex = sorted.findIndex((r) => r.teamId === State.teamId);
+    const searchVal = (document.getElementById('waitSearchInput') || {}).value || '';
+    const res = renderPaginatedTable({
+      searchText: searchVal,
+      statusFilter: 'ALL',
+      page: State.waitPage,
+      tbodyEl: document.getElementById('waitLeaderboardBody'),
+      totalEl: document.getElementById('waitTotalCount'),
+      pageInfoEl: document.getElementById('waitPageInfo'),
+      prevBtn: document.getElementById('waitPrevBtn'),
+      nextBtn: document.getElementById('waitNextBtn')
+    });
+    State.waitPage = res.clampedPage;
 
-    if (ended && myIndex >= 0) {
-      rankSummary.textContent = `POSITION: #${myIndex + 1} OF ${sorted.length}`;
+    if (ended && res.myRank) {
+      rankSummary.textContent = `POSITION: #${res.myRank} OF ${res.totalTeams}`;
     } else {
       rankSummary.textContent = 'POSITION: PENDING';
     }
-
-    if (sorted.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6">No team submissions yet.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = sorted
-      .map((rec, i) => {
-        const isMine = rec.teamId === State.teamId;
-        const rankCell = ended ? `#${i + 1}` : 'WAIT';
-        return `<tr class="${isMine ? 'lb-row-mine' : ''}">
-          <td>${rankCell}</td>
-          <td>${escapeHtml(rec.teamName)}${isMine ? ' (YOU)' : ''}</td>
-          <td>${escapeHtml(rec.status)}</td>
-          <td>${rec.sealsCleared} / 4</td>
-          <td>${rec.points} PTS</td>
-          <td>${formatDuration(rec.elapsedSeconds)}</td>
-        </tr>`;
-      })
-      .join('');
   }
 
-  // External host portal listeners (storage sync + postMessage bridge)
+  function renderLiveLeaderboard() {
+    const searchVal = (document.getElementById('lbSearchInput') || {}).value || '';
+    const statusVal = (document.getElementById('lbStatusFilter') || {}).value || 'ALL';
+    const res = renderPaginatedTable({
+      searchText: searchVal,
+      statusFilter: statusVal,
+      page: State.lbPage,
+      tbodyEl: document.getElementById('liveLeaderboardBody'),
+      totalEl: document.getElementById('lbTotalCount'),
+      pageInfoEl: document.getElementById('lbPageInfo'),
+      prevBtn: document.getElementById('lbPrevBtn'),
+      nextBtn: document.getElementById('lbNextBtn')
+    });
+    State.lbPage = res.clampedPage;
+
+    const pill = document.getElementById('lbEventStatePill');
+    if (pill) {
+      pill.textContent = res.ended ? 'EVENT CONCLUDED' : 'EVENT LIVE';
+      pill.classList.toggle('official', res.ended);
+    }
+
+    document.getElementById('lbMyTeamName').textContent = State.teamEntered ? State.teamName : 'Not checked in';
+    document.getElementById('lbMyTeamStatus').textContent = State.gameEndedForTeam ? document.getElementById('endStatOutcome').textContent : 'ACTIVE';
+    document.getElementById('lbMyTeamPoints').textContent = `${State.points} PTS`;
+    document.getElementById('lbMyTeamRank').textContent = (res.ended && res.myRank)
+      ? `#${res.myRank} OF ${res.totalTeams}`
+      : 'PENDING';
+  }
+
+  window.openLeaderboardModal = function () {
+    document.getElementById('liveLeaderboardModalOverlay').style.display = 'flex';
+    renderLiveLeaderboard();
+    window.refreshLeaderboardFromServer();
+    scheduleJitteredPoll();
+  };
+
+  window.closeLeaderboardModal = function (e) {
+    if (e && e.target !== e.currentTarget && !e.currentTarget.classList.contains('modal-close-btn')) {
+      return;
+    }
+    document.getElementById('liveLeaderboardModalOverlay').style.display = 'none';
+    if (document.getElementById('endGameWaitOverlay').style.display !== 'flex') {
+      clearTimeout(State.pollTimeout);
+    }
+  };
+
+  window.onLbFilterChange = function () {
+    State.lbPage = 1;
+    renderLiveLeaderboard();
+  };
+
+  window.changeLbPage = function (delta) {
+    State.lbPage += delta;
+    renderLiveLeaderboard();
+  };
+
+  window.onWaitFilterChange = function () {
+    State.waitPage = 1;
+    renderWaitingHall();
+  };
+
+  window.changeWaitPage = function (delta) {
+    State.waitPage += delta;
+    renderWaitingHall();
+  };
+
+  // External host portal listeners (storage sync + BroadcastChannel + postMessage bridge)
+  if (syncChannel) {
+    syncChannel.onmessage = (e) => {
+      if (e.data && e.data.type === 'TEAM_UPDATE') {
+        State.cachedTeams = mergeTeamList([e.data.entry]);
+        if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
+        if (document.getElementById('endGameWaitOverlay').style.display === 'flex') renderWaitingHall();
+      }
+    };
+  }
+
   window.addEventListener('storage', (e) => {
     if (e.key === ACTIVE_GAME_KEY) {
       evaluateHostLock();
@@ -626,7 +983,9 @@
         if (savedTeam) applyHostPayload(savedTeam);
       } catch (_) {}
     } else if (e.key === EVENT_ENDED_KEY || e.key === LEADERBOARD_KEY) {
-      if (State.gameEndedForTeam) renderWaitingHall();
+      State.cachedTeams = mergeTeamList([]);
+      if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
+      if (document.getElementById('endGameWaitOverlay').style.display === 'flex') renderWaitingHall();
     }
   });
 
@@ -640,8 +999,12 @@
       evaluateHostLock();
     } else if (data.type === 'END_GAME_FOR_ALL') {
       setEventEndedFlag(true);
-      if (Array.isArray(data.leaderboard)) writeLeaderboard(data.leaderboard);
-      if (State.gameEndedForTeam) renderWaitingHall();
+      if (Array.isArray(data.leaderboard)) {
+        writeLocalLeaderboard(data.leaderboard);
+        State.cachedTeams = mergeTeamList(data.leaderboard);
+      }
+      if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
+      if (document.getElementById('endGameWaitOverlay').style.display === 'flex') renderWaitingHall();
     }
   });
 
@@ -655,8 +1018,12 @@
     },
     endEventForAll(leaderboard) {
       setEventEndedFlag(true);
-      if (Array.isArray(leaderboard)) writeLeaderboard(leaderboard);
-      if (State.gameEndedForTeam) renderWaitingHall();
+      if (Array.isArray(leaderboard)) {
+        writeLocalLeaderboard(leaderboard);
+        State.cachedTeams = mergeTeamList(leaderboard);
+      }
+      if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
+      if (document.getElementById('endGameWaitOverlay').style.display === 'flex') renderWaitingHall();
     },
     getState() {
       return {
@@ -677,7 +1044,7 @@
   // LEVEL 1: AIRLOCK CRYPT-LOCK (6 ATTEMPTS)
   // ==========================================
   window.pressSafeDigit = function (d) {
-    if (State.gameEndedForTeam || State.safeCracked || State.currentDigits.length >= 4) return;
+    if (!State.teamEntered || State.gameEndedForTeam || State.safeCracked || State.currentDigits.length >= 4) return;
     State.currentDigits.push(d);
     renderSafeSlots();
   };
@@ -787,8 +1154,9 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (State.gameEndedForTeam || State.hostLocked || State.currentLevel !== 1 || State.safeCracked) return;
+    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked || State.currentLevel !== 1 || State.safeCracked) return;
     if (document.getElementById('hostStandbyOverlay').style.display !== 'none') return;
+    if (document.getElementById('teamEntryOverlay').style.display !== 'none') return;
     if (e.key >= '0' && e.key <= '9') {
       window.pressSafeDigit(e.key);
     } else if (e.key === 'Backspace') {
@@ -1145,6 +1513,19 @@
       }
     }
   };
+
+  const teamNameEl = document.getElementById('teamNameInput');
+  const teamMembersEl = document.getElementById('teamMembersInput');
+  if (teamNameEl) {
+    teamNameEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.registerTeamAndStart();
+    });
+  }
+  if (teamMembersEl) {
+    teamMembersEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.registerTeamAndStart();
+    });
+  }
 
   updateAccountHud();
   loadHostContext();

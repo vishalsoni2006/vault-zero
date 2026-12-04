@@ -1,32 +1,28 @@
 # Vault Zero — Game 03 Escape Room
 
-Standalone 4-station deduction escape room designed to run as **Game 03** inside a multi-game event portal and deploy cleanly as a static site on **Vercel**.
+Standalone 4-station deduction escape room designed to run as **Game 03** inside a multi-game event portal, store live team data in **Firebase Realtime Database**, and handle **500+ simultaneous participants** cleanly on **Vercel**.
 
 ## Files
 
-- `detective-desk.html` — Game UI and station views
+- `detective-desk.html` — Game console, Team Check-In gate, and Paginated Live Leaderboard
 - `detective-desk.css` — Physical brass/cast-iron styling
-- `detective-desk.js` — Game state, sequential station locking, paid hints, failure/surrender handlers, and host portal bridge
-- `vercel.json` — Static Vercel configuration routing `/` and `/vault-zero` to `/detective-desk.html`
-- `.gitignore` — Excludes `.vercel`, `.DS_Store`, `.env*`, and logs
+- `detective-desk.js` — Station locks, paid hints (`-50` / `-100`), `+100` clear rewards, finite attempts, surrender, Firebase sync, and 50-per-page leaderboard rendering
+- `firebase-config.js` — Client Firebase Realtime Database URL config (optional if using Vercel env vars)
+- `api/leaderboard.js` — Vercel Serverless Function proxying lock-free per-team `PUT` writes to Firebase RTDB and serving `GET` with 2-second Vercel Edge caching (`s-maxage=2, stale-while-revalidate=5`)
+- `vercel.json` — Routes `/` and `/vault-zero` to `/detective-desk.html` without overriding `/api/*` cache rules
+
+## Firebase Setup (Required for Multi-Device 500-Player Sync)
+
+1. In the Firebase Console, create a **Realtime Database** (not Firestore—per-node REST `PUT` + Vercel Edge caching avoids WebSocket connection caps and read-quota spikes across 500 simultaneous players).
+2. Connect Firebase using **either** method:
+   - **Recommended (Vercel Environment Variables):** In Vercel Project Settings $\to$ **Environment Variables**, set:
+     - `FIREBASE_DATABASE_URL` = `https://<your-project>-default-rtdb.firebaseio.com`
+     - `FIREBASE_DB_AUTH` *(optional database secret / token if rules require auth)*
+   - **Direct Client Config:** Paste your Realtime Database URL into `firebase-config.js` (`databaseURL`).
+3. To end the event globally from your external Admin portal so waiting teams see official rank positions (`#1, #2...`), set `/vaultZero/eventEnded` to `true` in Firebase RTDB (or send `postMessage({ type: 'END_GAME_FOR_ALL' })` / set `localStorage.p0_vault_zero_event_ended = 'true'`).
 
 ## Deploying on Vercel
 
-1. Connect the GitHub repository (`vishalsoni2006/vault-zero`) in the Vercel dashboard.
-2. Keep **Framework Preset** as `Other`, **Build Command** empty, and **Output Directory** as `.` (preconfigured via `vercel.json`).
-3. Deploy — both `/` and `/detective-desk.html` will serve the game directly.
-
-## Event Portal Integration (Game 03)
-
-An external coordinator/admin portal can supply team data and control event state via any of these mechanisms:
-
-- **URL Query Parameters:**
-  `?teamId=T04&teamName=Cipher%20Squad&members=Aryan,Meera&points=500&activeGame=3&returnUrl=https://your-portal.vercel.app/`
-- **Shared `localStorage` Keys (same origin):**
-  - `p0_active_team`: JSON `{ teamId, teamName, members, points, returnUrl }`
-  - `p0_active_game`: `'1'` or `'2'` places Game 03 in standby; `'3'` activates play
-  - `p0_vault_zero_event_ended`: `'true'` unlocks official leaderboard positions on waiting screens
-  - `p0_vault_zero_leaderboard`: stores team outcomes (`ESCAPED`, `FAILED`, `SURRENDERED`)
-- **`postMessage` Events:**
-  - Inbound: `INIT_TEAM`, `UNLOCK_GAME_3`, `SET_ACTIVE_GAME`, `END_GAME_FOR_ALL`
-  - Outbound to `window.parent` / `window.opener`: `VAULT_PROGRESS`, `VAULT_FINISHED`
+1. Import `vishalsoni2006/vault-zero` into Vercel (`Framework Preset: Other`, empty Build Command, Output Directory `.`).
+2. Add `FIREBASE_DATABASE_URL` in Vercel Environment Variables.
+3. Redeploy. Both `/` and `/detective-desk.html` serve Vault Zero directly, and `/api/leaderboard` handles shared leaderboard reads/writes.
