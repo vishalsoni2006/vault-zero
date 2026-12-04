@@ -19,7 +19,7 @@
         <h1>Admin Portal Sign-In</h1>
       </div>
       <div class="admin-card-body">
-        <p class="admin-muted">Sign in with your database-stored Admin credentials to control Game Start, End Game for All, and live 500-team standings.</p>
+        <p class="admin-muted">Sign in to manage round controls and team standings.</p>
         <div class="field-group">
           <label for="adminUsernameInput">ADMIN USERNAME</label>
           <input type="text" id="adminUsernameInput" placeholder="Enter admin username" autocomplete="username">
@@ -55,8 +55,8 @@
       <section class="control-deck">
         <div class="control-info">
           <span class="section-tag">GLOBAL ROUND CONTROL</span>
-          <h3 id="controlStatusTitle">Standby Mode — Waiting for Admin to Click Start</h3>
-          <p id="controlStatusDesc">Registered teams are held at the Standby Gate with clocks paused at 00:00 until you start the round.</p>
+          <h3 id="controlStatusTitle">Standby — Ready to Start</h3>
+          <p id="controlStatusDesc">Teams are held at standby until you start the round.</p>
           <div class="inline-feedback" id="adminActionFeedback"></div>
         </div>
 
@@ -146,7 +146,7 @@
       <section class="standings-card">
         <div class="standings-head">
           <div>
-            <span class="section-tag">LIVE FIREBASE TELEMETRY</span>
+            <span class="section-tag">STANDINGS OVERVIEW</span>
             <h3>Team Standings <span id="adminTotalTag">(0 TEAMS)</span></h3>
           </div>
           <div class="standings-tools">

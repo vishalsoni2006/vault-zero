@@ -354,16 +354,16 @@
     if (status === 'LIVE') {
       pill.classList.add('live');
       pill.textContent = 'GAME LIVE';
-      title.textContent = 'Game Live — Teams Active Across Stations I to IV';
-      desc.textContent = 'Teams finishing early are held at the Waiting Hall with positions masked as PENDING until you click End Game for All.';
+      title.textContent = 'Round Active';
+      desc.textContent = 'Teams are playing. Early finishers wait until you end the round.';
       btnStart.disabled = true;
       btnEndInit.disabled = false;
       btnWait.disabled = false;
     } else if (status === 'ENDED') {
       pill.classList.add('ended');
-      pill.textContent = 'ENDED · FINAL STANDINGS';
-      title.textContent = 'Event Concluded — Official Rankings Visible to All Teams';
-      desc.textContent = 'All teams see their final leaderboard position (#1, #2, ...). You can export CSV, re-open live play, or reset for a new round.';
+      pill.textContent = 'ROUND ENDED';
+      title.textContent = 'Round Concluded — Final Standings';
+      desc.textContent = 'Final ranks (#1, #2...) are now visible to all teams.';
       btnStart.disabled = false;
       btnStart.textContent = 'Re-Open Live';
       btnEndInit.disabled = true;
@@ -371,8 +371,8 @@
     } else {
       pill.classList.add('waiting');
       pill.textContent = 'STANDBY';
-      title.textContent = 'Standby Mode — Waiting for Admin to Click Start';
-      desc.textContent = 'Teams can register and log in right now, but stations stay locked at 00:00 until you click Start Game.';
+      title.textContent = 'Standby — Ready to Start';
+      desc.textContent = 'Registered teams wait on standby until you click Start Game.';
       btnStart.disabled = false;
       btnStart.textContent = 'Start Game';
       btnEndInit.disabled = true;
@@ -524,7 +524,7 @@
 
   window.triggerGameAction = async function (action) {
     window.cancelConfirms();
-    setFeedback('adminActionFeedback', 'Applying update to Firebase...', '');
+    setFeedback('adminActionFeedback', 'Updating round...', '');
     try {
       const res = await callAdminApi({ action });
       if (!res.ok) {
@@ -591,7 +591,7 @@
       const res = await callAdminApi({ action: 'deleteTeam', teamId });
       if (res.ok) {
         AdminState.teams = Array.isArray(res.data.teams) ? res.data.teams : [];
-        setFeedback('adminActionFeedback', 'Team removed from database.', 'warn');
+        setFeedback('adminActionFeedback', 'Team removed.', 'warn');
         renderAll();
       }
     } catch (_) {}

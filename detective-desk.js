@@ -510,7 +510,7 @@
   function updateSyncIndicators() {
     const syncBadge = document.getElementById('lbSyncBadge');
     if (syncBadge) {
-      syncBadge.textContent = `LIVE STANDINGS \u00B7 ${State.storageMode.toUpperCase()}`;
+      syncBadge.textContent = 'VAULT ZERO \u00B7 LIVE STANDINGS';
     }
   }
 
@@ -685,8 +685,8 @@
     if (heading) heading.textContent = isLogin ? 'Team Login (Resume Run)' : 'Register Team to Begin';
     if (intro) {
       intro.textContent = isLogin
-        ? 'Refreshed or switching devices? Enter your registered team name and password to restore your Firebase score, unlocked stations, and points.'
-        : 'First time playing? Enter a unique team name and create a password so your progress saves to Firebase and you can log back in after a refresh.';
+        ? 'Sign in with your team name and password to continue.'
+        : 'Enter a team name and create a password to begin.';
     }
     if (pwLabel) pwLabel.textContent = isLogin ? 'TEAM PASSWORD *' : 'CREATE PASSWORD *';
     if (pwInput) {
@@ -853,7 +853,7 @@
 
   async function directFirebaseAuth(action, teamName, password, members) {
     if (!State.firebaseUrl) {
-      throw new Error('Firebase server unavailable. Deploy on Vercel or check your connection.');
+      throw new Error('Server unavailable. Please check your connection.');
     }
     const teamId = makeCanonicalTeamId(teamName);
     const authUrl = `${State.firebaseUrl}/${State.authPath}/${encodeURIComponent(teamId)}.json`;
@@ -866,7 +866,7 @@
         if (existing !== null) {
           return {
             ok: false,
-            error: 'This team name is already registered. Switch to Team Login and enter your password.'
+            error: 'This team name is already registered. Switch to Login to continue.'
           };
         }
       }
@@ -881,8 +881,8 @@
         return {
           ok: false,
           error: putAuth.status === 401 || putAuth.status === 403
-            ? 'Team name already exists. Use Team Login to resume.'
-            : 'Could not register team in Firebase.'
+            ? 'Team name already exists. Use Login to continue.'
+            : 'Unable to register team right now.'
         };
       }
       const initialTeam = {
@@ -893,7 +893,7 @@
         gameNumber: 3,
         gameName: 'Vault Zero',
         status: 'ACTIVE',
-        reason: 'Registered & entered Station I',
+        reason: 'Entered Station I',
         sealsCleared: 0,
         points: State.points,
         hintsUsed: 0,
@@ -919,7 +919,7 @@
         fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
       ]);
       if (!putTeam.ok) {
-        return { ok: false, error: 'Failed to create team score record in Firebase.' };
+        return { ok: false, error: 'Failed to create team record.' };
       }
       const gsData = gsRes.ok ? await gsRes.json() : null;
       State.storageMode = 'Firebase Direct';
@@ -931,7 +931,7 @@
       fetch(teamUrl),
       fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
     ]);
-    if (!aRes.ok) return { ok: false, error: 'Could not reach Firebase authentication.' };
+    if (!aRes.ok) return { ok: false, error: 'Could not reach server.' };
     const authData = await aRes.json();
     if (!authData || !authData.salt || !authData.passwordHash) {
       return { ok: false, error: 'Team not found. Check spelling or register as a new team.' };
@@ -1047,7 +1047,7 @@
     if (submitBtn) submitBtn.disabled = true;
     setInlineMessage(
       'teamEntryFeedback',
-      looksAdmin ? 'Checking Admin credentials...' : (action === 'register' ? 'Registering team in Firebase...' : 'Verifying credentials...'),
+      looksAdmin ? 'Verifying credentials...' : (action === 'register' ? 'Registering team...' : 'Signing in...'),
       ''
     );
 
@@ -1115,7 +1115,7 @@
 
       activateAuthenticatedTeam(result.payload, result.gameState);
     } catch (err) {
-      setInlineMessage('teamEntryFeedback', err.message || 'Network error verifying Firebase credentials.', 'err');
+      setInlineMessage('teamEntryFeedback', err.message || 'Network error. Please try again.', 'err');
     } finally {
       State.authSubmitting = false;
       if (submitBtn) submitBtn.disabled = false;
@@ -1270,9 +1270,9 @@
           if (descEl) descEl.textContent = 'Vault Zero is scheduled as Game 03. Your team will unlock automatically once activated.';
         } else {
           if (badgeEl) badgeEl.textContent = 'VAULT ZERO \u00B7 STANDBY';
-          if (titleEl) titleEl.textContent = 'Waiting for Admin to Start Game';
-          if (bannerTitleEl) bannerTitleEl.textContent = 'AWAITING ADMIN START';
-          if (descEl) descEl.textContent = 'Your team registration and password are saved. Stations I to IV and the round timer will unlock automatically once the Admin clicks Start Game.';
+          if (titleEl) titleEl.textContent = 'Waiting for Host to Start';
+          if (bannerTitleEl) bannerTitleEl.textContent = 'AWAITING ROUND START';
+          if (descEl) descEl.textContent = 'Your team is checked in. Stations will unlock automatically when the host starts the round.';
         }
       }
     }
@@ -1492,25 +1492,25 @@
       document.getElementById('endWaitBadge').textContent = 'ALL CONTAINMENT SEALS CLEARED';
       document.getElementById('endWaitTitle').textContent = 'Vault Zero: Escape Complete';
       document.getElementById('endWaitLead').textContent =
-        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Your score is locked in Firebase — wait for the Admin to end the game for final standings.`;
+        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Please wait for the host to end the round for final standings.`;
     } else if (outcome === 'FAILED') {
       headerStrip.classList.add('header-failed');
       document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT TRIGGERED';
-      document.getElementById('endWaitTitle').textContent = 'Run Locked Out — Waiting for Admin End';
+      document.getElementById('endWaitTitle').textContent = 'Run Locked Out — Awaiting Standings';
       document.getElementById('endWaitLead').textContent =
-        `${reason}. Your run is locked at ${State.sealsCleared} / 4 seals cleared. Wait for the Admin to end the game for final standings.`;
+        `${reason}. Locked at ${State.sealsCleared} / 4 seals cleared. Please wait for the host to end the round.`;
     } else if (outcome === 'CLOSED') {
       headerStrip.classList.add('header-surrendered');
-      document.getElementById('endWaitBadge').textContent = 'ROUND ENDED BY ADMIN';
+      document.getElementById('endWaitBadge').textContent = 'ROUND CONCLUDED';
       document.getElementById('endWaitTitle').textContent = 'Game Ended — Official Standings';
       document.getElementById('endWaitLead').textContent =
-        `The Admin has concluded Vault Zero for all teams. Your earned points and cleared seals are recorded below.`;
+        'The round has concluded. Final scores and cleared seals are listed below.';
     } else {
       headerStrip.classList.add('header-surrendered');
       document.getElementById('endWaitBadge').textContent = 'OPERATIVE SURRENDER';
-      document.getElementById('endWaitTitle').textContent = 'Run Ended — Waiting for Admin End';
+      document.getElementById('endWaitTitle').textContent = 'Run Ended — Awaiting Standings';
       document.getElementById('endWaitLead').textContent =
-        `${reason}. Your remaining account points and cleared seals are saved. Wait for the Admin to end the game for final standings.`;
+        `${reason}. Please wait for the host to end the round for final standings.`;
     }
 
     document.getElementById('endStatOutcome').textContent = outcome;
@@ -1613,14 +1613,14 @@
     if (ended) {
       banner.classList.remove('waiting');
       banner.classList.add('concluded');
-      heading.textContent = 'EVENT CONCLUDED — OFFICIAL FINAL STANDINGS';
-      sub.textContent = 'The event coordinator has ended all games. Final leaderboard positions are now official.';
+      heading.textContent = 'FINAL STANDINGS';
+      sub.textContent = 'The round has ended. Official positions are unlocked.';
       rankSummary.classList.add('official');
     } else {
       banner.classList.remove('concluded');
       banner.classList.add('waiting');
-      heading.textContent = 'WAITING FOR EVENT COORDINATOR TO END GAME FOR ALL TEAMS';
-      sub.textContent = 'Your score is synced. Official rank positions remain pending until the coordinator concludes the event for everyone.';
+      heading.textContent = 'AWAITING FINAL STANDINGS';
+      sub.textContent = 'Positions remain hidden until the host ends the round.';
       rankSummary.classList.remove('official');
     }
 

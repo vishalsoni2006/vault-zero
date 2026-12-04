@@ -805,7 +805,7 @@
           <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team / Admin Login</button>
         </div>
         <p class="login-intro" id="teamAuthIntro">
-          First time playing? Enter a unique team name and create a password so your progress saves to Firebase and you can log back in after a refresh.
+          Enter a team name and create a password to begin.
         </p>
         <div class="login-input-grid">
           <div>
@@ -840,8 +840,8 @@
         <div class="event-wait-banner waiting">
           <span class="wait-beacon"></span>
           <div>
-            <strong id="hostStandbyBannerTitle">AWAITING ADMIN START</strong>
-            <p id="hostStandbyDesc">Your team registration and password are saved. Stations I to IV and the round timer will unlock automatically once the Admin clicks Start Game.</p>
+            <strong id="hostStandbyBannerTitle">AWAITING ROUND START</strong>
+            <p id="hostStandbyDesc">Your team is checked in. Stations will unlock automatically when the host starts the round.</p>
           </div>
         </div>
         <dl class="spec-list standby-specs">
@@ -979,8 +979,8 @@
         <div class="event-wait-banner waiting" id="eventWaitBanner">
           <span class="wait-beacon" id="waitBeacon"></span>
           <div>
-            <strong id="waitBannerHeading">WAITING FOR ADMIN TO END GAME FOR ALL TEAMS</strong>
-            <p id="waitBannerSub">Final leaderboard positions remain locked until the organizer closes the event. Keep this screen open — standings unlock automatically once ended.</p>
+            <strong id="waitBannerHeading">AWAITING FINAL STANDINGS</strong>
+            <p id="waitBannerSub">Positions remain hidden until the host ends the round.</p>
           </div>
         </div>
 
@@ -1032,7 +1032,7 @@
       </button>
 
       <div class="dossier-header-strip">
-        <span class="dossier-badge" id="lbSyncBadge">LIVE STANDINGS &middot; SYNCING</span>
+        <span class="dossier-badge" id="lbSyncBadge">VAULT ZERO &middot; STANDINGS</span>
         <h2>Event Leaderboard</h2>
       </div>
 
