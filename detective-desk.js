@@ -499,7 +499,9 @@
     // Standby polls faster (5-8s) so Start unlocks swiftly; active play/wait polls gently (12-20s)
     const delayMs = standbyOpen
       ? (5000 + Math.floor(Math.random() * 3000))
-      : ((lbOpen || waitOpen) ? (12000 + Math.floor(Math.random() * 6000)) : (18000 + Math.floor(Math.random() * 7000)));
+      : (waitOpen
+          ? (6000 + Math.floor(Math.random() * 4000))
+          : (lbOpen ? (10000 + Math.floor(Math.random() * 5000)) : (18000 + Math.floor(Math.random() * 7000))));
 
     State.pollTimeout = setTimeout(async () => {
       await window.refreshLeaderboardFromServer();
@@ -818,19 +820,30 @@
     if (entryOverlay) entryOverlay.style.display = 'none';
 
     const savedStatus = teamData.status || 'ACTIVE';
+    const exhaustedOnLoad =
+      (State.attemptsLeft <= 0 && !State.safeCracked) ||
+      (State.riddleAttemptsLeft <= 0 && !State.riddleSolved) ||
+      (State.cellDeclareAttemptsLeft <= 0 && !State.cellFound) ||
+      (State.fuseLatchAttemptsLeft <= 0 && !State.fuseBoxOpen) ||
+      (State.wireCutAttemptsLeft <= 0 && !State.wireCut);
+
     if (
       savedStatus === 'ESCAPED' ||
       savedStatus === 'FAILED' ||
       savedStatus === 'SURRENDERED' ||
       savedStatus === 'CLOSED' ||
+      exhaustedOnLoad ||
       State.remoteGameStatus === 'ENDED'
     ) {
       State.gameEndedForTeam = true;
       clearInterval(State.timerInterval);
       clearInterval(State.fuseTimerInterval);
+      const endStatus = (savedStatus === 'ACTIVE')
+        ? (exhaustedOnLoad ? 'FAILED' : 'CLOSED')
+        : savedStatus;
       showWaitingHallOverlay(
-        savedStatus === 'ACTIVE' ? 'CLOSED' : savedStatus,
-        teamData.reason || 'Event ended by Admin'
+        endStatus,
+        teamData.reason || (exhaustedOnLoad ? 'No attempts left' : 'Round ended')
       );
       return;
     }
@@ -1527,6 +1540,9 @@
     const warnGate = document.getElementById('proctorWarningOverlay');
     if (fsGate) fsGate.style.display = 'none';
     if (warnGate) warnGate.style.display = 'none';
+    if (typeof document !== 'undefined' && isDocumentFullscreen() && typeof document.exitFullscreen === 'function') {
+      try { document.exitFullscreen(); } catch (_) {}
+    }
 
     State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
     upsertTeamRecord(outcome, reason, true);
@@ -1873,6 +1889,7 @@
           `${greens} exact, ${ambers} misplaced. ${State.attemptsLeft} attempts left.`,
           'warn'
         );
+        upsertTeamRecord('ACTIVE', `Station I attempt (${State.attemptsLeft} left)`);
       }
     }
   };
@@ -1938,6 +1955,7 @@
           `Locking bar jammed — ${wrongCount} ${noun} to engage. ${State.riddleAttemptsLeft} attempts left.`,
           'err'
         );
+        upsertTeamRecord('ACTIVE', `Station II attempt (${State.riddleAttemptsLeft} left)`);
       }
     }
   };
@@ -2090,6 +2108,7 @@
           `Cell ${selected} reads depleted (100 g). ${State.cellDeclareAttemptsLeft} try left.`,
           'err'
         );
+        upsertTeamRecord('ACTIVE', `Station III attempt (${State.cellDeclareAttemptsLeft} left)`);
       }
     }
   };
@@ -2163,6 +2182,7 @@
           `Latch locked — ${countText} misaligned. ${State.fuseLatchAttemptsLeft} attempts left.`,
           'err'
         );
+        upsertTeamRecord('ACTIVE', `Station IV-A attempt (${State.fuseLatchAttemptsLeft} left)`);
       }
     }
   };
@@ -2234,6 +2254,9 @@
         setInlineMessage('wireCutFeedback', 'High-voltage surge on Terminal 02 (30,000V coil). -15s penalty, 1 cut left.', 'err');
       } else if (slotNum === 3) {
         setInlineMessage('wireCutFeedback', 'Dead ground loop on Terminal 03 (copper decoy). -15s penalty, 1 cut left.', 'err');
+      }
+      if (State.wireCutAttemptsLeft > 0 && State.fuseCountdown > 0) {
+        upsertTeamRecord('ACTIVE', `Station IV-B cut attempt (${State.wireCutAttemptsLeft} left)`);
       }
     }
   };

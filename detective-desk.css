@@ -1982,6 +1982,12 @@ button {
 
 .end-wait-window {
   max-width: 720px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+#endGameWaitOverlay {
+  z-index: 1050;
 }
 
 .end-wait-window .dossier-header-strip.header-failed {
