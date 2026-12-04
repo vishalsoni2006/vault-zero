@@ -562,12 +562,10 @@
     const topPts = document.getElementById('accountPointsDisplay');
     const headerBadge = document.getElementById('headerTeamBadge');
     const standbyName = document.getElementById('standbyTeamName');
-    const standbyMembers = document.getElementById('standbyTeamMembers');
     const standbyPts = document.getElementById('standbyTeamPoints');
 
     if (topPts) topPts.textContent = ptsText;
     if (standbyName) standbyName.textContent = State.teamName;
-    if (standbyMembers) standbyMembers.textContent = State.teamMembers;
     if (standbyPts) standbyPts.textContent = ptsText;
     if (headerBadge) {
       headerBadge.textContent = `GAME 03 \u00B7 TEAM: ${State.teamName.toUpperCase()}`;
@@ -678,7 +676,6 @@
     const heading = document.getElementById('teamAuthHeading');
     const pwLabel = document.getElementById('teamPasswordLabel');
     const pwInput = document.getElementById('teamPasswordInput');
-    const membersWrap = document.getElementById('teamMembersFieldWrap');
     const submitBtn = document.getElementById('teamAuthSubmitBtn');
 
     if (tabReg) tabReg.classList.toggle('active', !isLogin);
@@ -689,7 +686,6 @@
       pwInput.placeholder = isLogin ? 'Enter your team password' : 'Minimum 4 characters';
       pwInput.value = '';
     }
-    if (membersWrap) membersWrap.style.display = isLogin ? 'none' : 'block';
     if (submitBtn) submitBtn.textContent = isLogin ? 'Login & Resume' : 'Create Team & Begin';
     setInlineMessage('teamEntryFeedback', '', '');
   };
@@ -962,9 +958,6 @@
     const teamUrl = `${State.firebaseUrl}/${State.leaderboardPath}/${encodeURIComponent(teamId)}.json`;
 
     if (action === 'register') {
-      if (String(members || '').trim().length < 2) {
-        return { ok: false, error: 'Please enter team member names.' };
-      }
       const checkRes = await fetch(authUrl);
       if (checkRes.ok) {
         const existing = await checkRes.json();
@@ -1126,21 +1119,16 @@
 
     const nameEl = document.getElementById('teamNameInput');
     const pwEl = document.getElementById('teamPasswordInput');
-    const membersEl = document.getElementById('teamMembersInput');
     const submitBtn = document.getElementById('teamAuthSubmitBtn');
 
     const enteredName = (nameEl ? nameEl.value : '').trim().slice(0, 40);
     const enteredPw = pwEl ? pwEl.value : '';
-    const enteredMembers = (membersEl ? membersEl.value : '').trim().slice(0, 120);
+    const enteredMembers = '';
     const action = State.authMode === 'login' ? 'login' : 'register';
     const looksAdmin = /^(vaultadmin|admin)$/i.test(enteredName);
 
     if (enteredName.length < 2) {
       setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
-      return;
-    }
-    if (action === 'register' && !looksAdmin && enteredMembers.length < 2) {
-      setInlineMessage('teamEntryFeedback', 'Please enter team member names before continuing.', 'warn');
       return;
     }
     if (action === 'register' && !looksAdmin && (enteredPw.length < 4 || enteredPw.length > 64)) {
@@ -1269,10 +1257,8 @@
 
     const nameIn = document.getElementById('teamNameInput');
     const pwIn = document.getElementById('teamPasswordInput');
-    const memIn = document.getElementById('teamMembersInput');
     if (nameIn) nameIn.value = '';
     if (pwIn) pwIn.value = '';
-    if (memIn) memIn.value = '';
     window.setTeamAuthMode('login');
     setInlineMessage('teamEntryFeedback', 'Signed out. Enter Team or Admin credentials to continue.', '');
 
@@ -1290,8 +1276,6 @@
     }
     if (payload.members || payload.teamMembers) {
       State.teamMembers = normalizeMembers(payload.members || payload.teamMembers);
-      const memInput = document.getElementById('teamMembersInput');
-      if (memInput && !memInput.value) memInput.value = State.teamMembers;
     }
     if (payload.teamCode) State.teamCode = String(payload.teamCode).toUpperCase();
     const incomingPts = payload.points ?? payload.balance ?? payload.score;
@@ -2338,8 +2322,7 @@
 
   const teamNameEl = document.getElementById('teamNameInput');
   const teamPasswordEl = document.getElementById('teamPasswordInput');
-  const teamMembersEl = document.getElementById('teamMembersInput');
-  [teamNameEl, teamPasswordEl, teamMembersEl].forEach((el) => {
+  [teamNameEl, teamPasswordEl].forEach((el) => {
     if (!el) return;
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') window.submitTeamAuth();

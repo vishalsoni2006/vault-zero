@@ -92,12 +92,8 @@ module.exports = async function handler(req, res) {
       if (action === 'register') {
         const teamName = String(body.teamName || '').trim().slice(0, 40);
         const password = String(body.password || '');
-        const members = String(body.members || '').trim().slice(0, 120);
         if (teamName.length < 2) {
           return res.status(400).json({ ok: false, error: 'Team name must be at least 2 characters.' });
-        }
-        if (members.length < 2) {
-          return res.status(400).json({ ok: false, error: 'Please enter team member names.' });
         }
         if (password.length < 4 || password.length > 64) {
           return res.status(400).json({ ok: false, error: 'Password must be 4 to 64 characters.' });

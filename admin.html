@@ -146,7 +146,7 @@
             <h3>Team Standings <span id="adminTotalTag">(0 TEAMS)</span></h3>
           </div>
           <div class="standings-tools">
-            <input type="text" id="adminSearchInput" class="admin-search" placeholder="Search team or member..." oninput="onAdminFilterChange()">
+            <input type="text" id="adminSearchInput" class="admin-search" placeholder="Search team..." oninput="onAdminFilterChange()">
             <select id="adminStatusFilter" class="admin-select" onchange="onAdminFilterChange()">
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">ACTIVE</option>
@@ -167,7 +167,6 @@
               <tr>
                 <th>Rank</th>
                 <th>Team Name</th>
-                <th>Members</th>
                 <th>Status</th>
                 <th>Seals</th>
                 <th>Points</th>
@@ -178,7 +177,7 @@
               </tr>
             </thead>
             <tbody id="adminTeamsBody">
-              <tr><td colspan="10">No registered teams yet.</td></tr>
+              <tr><td colspan="9">No registered teams yet.</td></tr>
             </tbody>
           </table>
         </div>

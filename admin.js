@@ -445,7 +445,7 @@
     const tbody = document.getElementById('adminTeamsBody');
     if (pageRows.length === 0) {
       const msg = AdminState.teams.length === 0 ? 'No registered teams yet.' : 'No matching teams found.';
-      tbody.innerHTML = `<tr><td colspan="10">${msg}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
       return;
     }
 
@@ -463,7 +463,6 @@
         return `<tr>
           <td>#${rank}</td>
           <td>${escapeHtml(t.teamName)}</td>
-          <td>${escapeHtml(t.members || '-')}</td>
           <td><span class="status-chip status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span></td>
           <td>${t.sealsCleared || 0} / 4</td>
           <td>${t.points ?? 500} PTS</td>
@@ -604,15 +603,15 @@
   };
 
   window.exportStandingsCsv = function () {
-    const header = ['Rank', 'Team Name', 'Members', 'Status', 'Seals Cleared', 'Points', 'Hints Used', 'Elapsed Time'];
+    const header = ['Rank', 'Team Name', 'Status', 'Seals Cleared', 'Points', 'Hints Used', 'Tab Warnings', 'Elapsed Time'];
     const rows = AdminState.teams.map((t, idx) => [
       idx + 1,
       `"${String(t.teamName || '').replace(/"/g, '""')}"`,
-      `"${String(t.members || '').replace(/"/g, '""')}"`,
       t.status,
       t.sealsCleared || 0,
       t.points ?? 500,
       t.hintsUsed || 0,
+      t.tabWarnings || 0,
       formatDuration(t.elapsedSeconds)
     ].join(','));
     const csv = [header.join(','), ...rows].join('\n');

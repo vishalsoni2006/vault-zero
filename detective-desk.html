@@ -814,10 +814,6 @@
             <input type="password" id="teamPasswordInput" class="desk-text-input" placeholder="Minimum 4 characters" maxlength="64" autocomplete="current-password">
           </div>
         </div>
-        <div id="teamMembersFieldWrap">
-          <label class="d-label" for="teamMembersInput">TEAM MEMBERS *</label>
-          <input type="text" id="teamMembersInput" class="desk-text-input" placeholder="e.g. Aryan, Meera, Kabir" maxlength="100" autocomplete="off">
-        </div>
         <div class="console-inline-msg" id="teamEntryFeedback"></div>
       </div>
       <div class="dossier-footer">
@@ -842,7 +838,6 @@
         </div>
         <dl class="spec-list standby-specs">
           <div><dt>Registered Team</dt><dd id="standbyTeamName">Unassigned</dd></div>
-          <div><dt>Members</dt><dd id="standbyTeamMembers">-</dd></div>
           <div><dt>Account Balance</dt><dd id="standbyTeamPoints">500 PTS</dd></div>
         </dl>
       </div>
@@ -980,7 +975,7 @@
             <span class="lb-rank-badge" id="myRankSummary">POSITION: PENDING</span>
           </div>
           <div class="lb-controls-row">
-            <input type="text" id="waitSearchInput" class="lb-search-input" placeholder="Search team or member..." oninput="onWaitFilterChange()">
+            <input type="text" id="waitSearchInput" class="lb-search-input" placeholder="Search team..." oninput="onWaitFilterChange()">
             <button type="button" class="lb-mini-btn" onclick="refreshLeaderboardFromServer()">Refresh</button>
           </div>
           <div class="lb-table-wrap">
@@ -1040,7 +1035,7 @@
           </div>
 
           <div class="lb-controls-row">
-            <input type="text" id="lbSearchInput" class="lb-search-input" placeholder="Search team or member..." oninput="onLbFilterChange()">
+            <input type="text" id="lbSearchInput" class="lb-search-input" placeholder="Search team..." oninput="onLbFilterChange()">
             <select id="lbStatusFilter" class="lb-filter-select" onchange="onLbFilterChange()">
               <option value="ALL">All Statuses</option>
               <option value="ESCAPED">Escaped</option>
