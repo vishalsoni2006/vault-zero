@@ -9,6 +9,7 @@ const {
   getFirebaseBaseUrl,
   withAuth,
   sanitizeId,
+  clampInt,
   sha256Hex,
   timingSafeHexEqual,
   normalizeGameState,
@@ -143,7 +144,9 @@ module.exports = async function handler(req, res) {
 
     if (action === 'start') {
       const now = Date.now();
+      const current = await fetchFullSnapshot(baseUrl);
       await writeGameState(baseUrl, {
+        ...current.gameState,
         status: 'LIVE',
         startedAt: now,
         endedAt: null,
@@ -155,7 +158,9 @@ module.exports = async function handler(req, res) {
 
     if (action === 'wait') {
       const now = Date.now();
+      const current = await fetchFullSnapshot(baseUrl);
       await writeGameState(baseUrl, {
+        ...current.gameState,
         status: 'WAITING',
         startedAt: null,
         endedAt: null,
@@ -169,6 +174,7 @@ module.exports = async function handler(req, res) {
       const now = Date.now();
       const current = await fetchFullSnapshot(baseUrl);
       const nextState = {
+        ...current.gameState,
         status: 'ENDED',
         startedAt: current.gameState.startedAt || now,
         endedAt: now,
@@ -195,6 +201,88 @@ module.exports = async function handler(req, res) {
 
       const snapshot = await fetchFullSnapshot(baseUrl);
       return res.status(200).json({ ok: true, message: 'Event ended. Final leaderboard unlocked for all teams.', ...snapshot });
+    }
+
+    if (action === 'setProctor') {
+      const now = Date.now();
+      const current = await fetchFullSnapshot(baseUrl);
+      const strict = Boolean(body.proctorStrict);
+      await writeGameState(baseUrl, {
+        ...current.gameState,
+        proctorStrict: strict,
+        updatedAt: now
+      });
+      const snapshot = await fetchFullSnapshot(baseUrl);
+      return res.status(200).json({
+        ok: true,
+        message: strict ? 'Fullscreen & tab-switch guard enabled.' : 'Fullscreen & tab-switch guard relaxed.',
+        ...snapshot
+      });
+    }
+
+    if (action === 'broadcast') {
+      const now = Date.now();
+      const current = await fetchFullSnapshot(baseUrl);
+      const announcement = String(body.announcement || '').trim().slice(0, 200);
+      await writeGameState(baseUrl, {
+        ...current.gameState,
+        announcement,
+        updatedAt: now
+      });
+      const snapshot = await fetchFullSnapshot(baseUrl);
+      return res.status(200).json({
+        ok: true,
+        message: announcement ? 'Broadcast announcement sent to all teams.' : 'Announcement banner cleared.',
+        ...snapshot
+      });
+    }
+
+    if (action === 'adjustPoints') {
+      const teamId = sanitizeId(body.teamId);
+      const delta = clampInt(body.delta, -500, 500, 0);
+      if (!teamId || !delta) {
+        return res.status(400).json({ ok: false, error: 'Invalid teamId or points delta.' });
+      }
+      const teamUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
+      const tRes = await fetch(teamUrl);
+      const team = tRes.ok ? await tRes.json() : null;
+      if (!team) return res.status(404).json({ ok: false, error: 'Team not found.' });
+
+      const updatedPts = clampInt((team.points ?? 500) + delta, 0, 5000, 500);
+      await fetch(teamUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...team,
+          points: updatedPts,
+          reason: `Admin points adjustment (${delta > 0 ? '+' : ''}${delta} PTS)`,
+          updatedAt: Date.now()
+        })
+      });
+      const snapshot = await fetchFullSnapshot(baseUrl);
+      return res.status(200).json({ ok: true, message: `Adjusted ${team.teamName} by ${delta > 0 ? '+' : ''}${delta} PTS.`, ...snapshot });
+    }
+
+    if (action === 'closeTeam') {
+      const teamId = sanitizeId(body.teamId);
+      if (!teamId) return res.status(400).json({ ok: false, error: 'Missing teamId.' });
+      const teamUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
+      const tRes = await fetch(teamUrl);
+      const team = tRes.ok ? await tRes.json() : null;
+      if (!team) return res.status(404).json({ ok: false, error: 'Team not found.' });
+
+      await fetch(teamUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...team,
+          status: 'CLOSED',
+          reason: 'Force-submitted by Admin',
+          updatedAt: Date.now()
+        })
+      });
+      const snapshot = await fetchFullSnapshot(baseUrl);
+      return res.status(200).json({ ok: true, message: `Team ${team.teamName} force-submitted.`, ...snapshot });
     }
 
     if (action === 'deleteTeam') {

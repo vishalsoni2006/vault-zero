@@ -44,6 +44,7 @@
       <div class="topbar-right">
         <span class="state-pill waiting" id="globalStatePill">STANDBY</span>
         <span class="admin-user-tag" id="adminUserBadge">ADMIN</span>
+        <a href="/" class="btn-ghost link-btn">Player View</a>
         <button type="button" class="btn-ghost" onclick="openPasswordModal()">Password</button>
         <button type="button" class="btn-ghost" onclick="adminLogout()">Logout</button>
       </div>
@@ -97,12 +98,47 @@
           <strong id="kpiEscapedTeams">0</strong>
         </div>
         <div class="kpi-card">
-          <span>FAILED / SURRENDERED / CLOSED</span>
+          <span>LOCKED / SURRENDERED</span>
           <strong id="kpiEndedTeams">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>TAB WARNINGS</span>
+          <strong id="kpiTabWarnings">0</strong>
         </div>
         <div class="kpi-card">
           <span>ROUND CLOCK</span>
           <strong id="kpiRoundClock">00:00</strong>
+        </div>
+      </section>
+
+      <!-- Proctor Enforcement, Station Progress & Live Broadcast -->
+      <section class="ops-row">
+        <div class="ops-card">
+          <div class="ops-head">
+            <span class="section-tag">ANTI-CHEAT PROCTOR GUARD</span>
+            <button type="button" class="btn-proctor on" id="btnProctorToggle" onclick="toggleProctorMode()">Proctor Mode: ON</button>
+          </div>
+          <p class="admin-muted">Requires fullscreen gameplay for all active teams, issues 1 warning on tab switch, and automatically submits &amp; locks the team on a repeated switch.</p>
+          <div class="funnel-strip" id="stationFunnelStrip">
+            <span>St I: <strong id="funnelSt1">0</strong></span>
+            <span>St II: <strong id="funnelSt2">0</strong></span>
+            <span>St III: <strong id="funnelSt3">0</strong></span>
+            <span>St IV: <strong id="funnelSt4">0</strong></span>
+            <span>Cleared: <strong id="funnelCleared">0</strong></span>
+          </div>
+        </div>
+
+        <div class="ops-card">
+          <div class="ops-head">
+            <span class="section-tag">LIVE ANNOUNCEMENT TO ALL SCREENS</span>
+            <span class="broadcast-state" id="broadcastStatusTag">NONE ACTIVE</span>
+          </div>
+          <p class="admin-muted">Push a live notice banner directly onto every active player desk and standby screen.</p>
+          <div class="broadcast-controls">
+            <input type="text" id="broadcastInput" class="admin-search" placeholder="e.g. 10 minutes left — wrap up Station IV!" maxlength="200">
+            <button type="button" class="btn-primary" onclick="sendBroadcast(false)">Send</button>
+            <button type="button" class="btn-ghost" onclick="sendBroadcast(true)">Clear</button>
+          </div>
         </div>
       </section>
 
@@ -122,6 +158,7 @@
               <option value="FAILED">FAILED</option>
               <option value="SURRENDERED">SURRENDERED</option>
               <option value="CLOSED">CLOSED</option>
+              <option value="WARNED">WARNED / FLAGGED</option>
             </select>
             <button type="button" class="btn-ghost" onclick="refreshAdminData()">Refresh</button>
             <button type="button" class="btn-ghost" onclick="exportStandingsCsv()">Export CSV</button>
@@ -139,12 +176,13 @@
                 <th>Seals</th>
                 <th>Points</th>
                 <th>Hints</th>
+                <th>Warnings</th>
                 <th>Time</th>
                 <th>Manage</th>
               </tr>
             </thead>
             <tbody id="adminTeamsBody">
-              <tr><td colspan="9">No registered teams yet.</td></tr>
+              <tr><td colspan="10">No registered teams yet.</td></tr>
             </tbody>
           </table>
         </div>

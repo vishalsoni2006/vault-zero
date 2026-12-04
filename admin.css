@@ -300,14 +300,143 @@ button:disabled {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 12px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.link-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ops-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .ops-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ops-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ops-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-proctor {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-proctor.on {
+  background: rgba(107, 196, 129, 0.16);
+  border: 1px solid var(--green);
+  color: var(--green);
+}
+
+.btn-proctor.off {
+  background: rgba(224, 107, 98, 0.14);
+  border: 1px solid var(--red);
+  color: var(--red);
+}
+
+.funnel-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  background: #101318;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 8px 12px;
+}
+
+.funnel-strip strong {
+  color: var(--brass);
+}
+
+.broadcast-state {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--brass);
+}
+
+.broadcast-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.broadcast-controls .admin-search {
+  flex: 1;
+}
+
+.row-actions-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.row-mini-btn {
+  background: #20252e;
+  border: 1px solid #353c4a;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.row-mini-btn:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.warn-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.warn-pill.critical {
+  color: var(--red);
 }
 
 .kpi-card {

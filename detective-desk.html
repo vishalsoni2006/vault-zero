@@ -67,6 +67,12 @@
     </div>
   </header>
 
+  <!-- Live Admin Announcement Strip -->
+  <div class="admin-announcement-bar" id="adminAnnouncementBar" style="display: none;">
+    <span class="ann-tag">ADMIN NOTICE</span>
+    <span id="adminAnnouncementText"></span>
+  </div>
+
   <!-- Top Desk Shelf: 4 Engineering Schematics -->
   <section class="blueprints-shelf" aria-label="Chamber Schematics">
     <div class="cards-fan-container" id="sealsRoster">
@@ -793,7 +799,7 @@
       <div class="login-body-box">
         <div class="auth-mode-tabs" role="tablist" aria-label="Team Access Mode">
           <button type="button" class="auth-tab-btn active" id="tabAuthRegister" onclick="setTeamAuthMode('register')">Register New Team</button>
-          <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team Login (Resume)</button>
+          <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team / Admin Login</button>
         </div>
         <p class="login-intro" id="teamAuthIntro">
           First time playing? Enter a unique team name and create a password so your progress saves to Firebase and you can log back in after a refresh.
@@ -844,6 +850,47 @@
       <div class="dossier-footer">
         <button type="button" class="desk-action-btn" onclick="openLeaderboardModal()">View Leaderboard</button>
         <button type="button" class="desk-action-btn primary" onclick="refreshLeaderboardFromServer()">Check Game Status</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Proctor Gate (Mandatory during active LIVE play) -->
+  <div class="suspect-modal-overlay proctor-overlay" id="fullscreenGateOverlay" style="display: none;">
+    <div class="dossier-modal-window" onclick="event.stopPropagation()">
+      <div class="dossier-header-strip">
+        <span class="dossier-badge">VAULT ZERO &middot; FULLSCREEN REQUIRED</span>
+        <h2>Enter Fullscreen Mode to Play</h2>
+      </div>
+      <div class="login-body-box">
+        <div class="event-wait-banner waiting">
+          <span class="wait-beacon"></span>
+          <div>
+            <strong>PROCTORED SESSION ACTIVE</strong>
+            <p>Vault Zero can only be played in Fullscreen Mode. Exiting fullscreen freezes the console, and switching tabs allows only <strong>1 warning</strong> before automatic submission.</p>
+          </div>
+        </div>
+      </div>
+      <div class="dossier-footer">
+        <button type="button" class="desk-action-btn primary" onclick="enterGameFullscreen()">Enter Fullscreen &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab-Switch Final Warning Overlay (1st Violation -> Next Violation Auto-Submits) -->
+  <div class="suspect-modal-overlay proctor-warn-overlay" id="proctorWarningOverlay" style="display: none;">
+    <div class="dossier-modal-window" onclick="event.stopPropagation()">
+      <div class="dossier-header-strip header-failed">
+        <span class="dossier-badge">PROCTOR ALERT &middot; FINAL WARNING (1 OF 1)</span>
+        <h2>Tab Switch Detected</h2>
+      </div>
+      <div class="login-body-box">
+        <div class="proctor-warn-banner">
+          <strong>DO NOT SWITCH TABS OR WINDOWS AGAIN</strong>
+          <p id="proctorWarningDesc">You left the Vault Zero window. This is your only warning — switching tabs or leaving the window one more time will automatically submit and lock your game immediately.</p>
+        </div>
+      </div>
+      <div class="dossier-footer">
+        <button type="button" class="desk-action-btn primary" onclick="acknowledgeTabWarning()">Return to Fullscreen</button>
       </div>
     </div>
   </div>

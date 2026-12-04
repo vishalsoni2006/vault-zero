@@ -86,6 +86,12 @@
     eventStatePath: 'vaultZero/eventEnded',
     storageMode: 'Firebase Synced',
     remoteGameStatus: 'WAITING',
+    proctorStrict: true,
+    remoteAnnouncement: '',
+    tabSwitchWarnings: 0,
+    lastTabEventAt: 0,
+    fullscreenTransitionAt: 0,
+    proctorAckPending: false,
     eventEndedRemote: false,
     lastSubmittedEntry: null,
     cachedTeams: [],
@@ -317,6 +323,7 @@
       fuseBoxOpen: State.fuseBoxOpen,
       fuseCountdown: State.fuseCountdown,
       wireCutAttemptsLeft: State.wireCutAttemptsLeft,
+      tabWarnings: State.tabSwitchWarnings,
       updatedAtMs: Date.now()
     };
   }
@@ -385,6 +392,84 @@
     }
   }
 
+  function isDocumentFullscreen() {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+    );
+  }
+
+  function isConsolePlayable() {
+    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return false;
+    if (State.proctorStrict && (!isDocumentFullscreen() || State.proctorAckPending)) return false;
+    return true;
+  }
+
+  async function requestGameFullscreen() {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    const el = document.documentElement;
+    State.fullscreenTransitionAt = Date.now();
+    try {
+      if (typeof el.requestFullscreen === 'function') await el.requestFullscreen();
+      else if (typeof el.webkitRequestFullscreen === 'function') await el.webkitRequestFullscreen();
+      else if (typeof el.mozRequestFullScreen === 'function') await el.mozRequestFullScreen();
+      else if (typeof el.msRequestFullscreen === 'function') await el.msRequestFullscreen();
+    } catch (_) {}
+  }
+
+  function syncProctorOverlays() {
+    const fsGate = document.getElementById('fullscreenGateOverlay');
+    const warnGate = document.getElementById('proctorWarningOverlay');
+    const needsFullscreen = Boolean(
+      State.teamEntered &&
+      !State.gameEndedForTeam &&
+      !State.hostLocked &&
+      State.proctorStrict &&
+      !isDocumentFullscreen() &&
+      !State.proctorAckPending
+    );
+
+    if (fsGate) fsGate.style.display = needsFullscreen ? 'flex' : 'none';
+    if (warnGate) {
+      const showWarn = Boolean(State.teamEntered && !State.gameEndedForTeam && !State.hostLocked && State.proctorAckPending);
+      warnGate.style.display = showWarn ? 'flex' : 'none';
+    }
+  }
+
+  window.enterGameFullscreen = async function () {
+    await requestGameFullscreen();
+    syncProctorOverlays();
+  };
+
+  window.acknowledgeTabWarning = async function () {
+    State.proctorAckPending = false;
+    await requestGameFullscreen();
+    syncProctorOverlays();
+  };
+
+  function handleTabSwitchViolation() {
+    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked || !State.proctorStrict) return;
+    const now = Date.now();
+    if (now - State.fullscreenTransitionAt < 1200) return;
+    if (now - State.lastTabEventAt < 1500) return;
+    State.lastTabEventAt = now;
+
+    if (State.tabSwitchWarnings <= 0) {
+      State.tabSwitchWarnings = 1;
+      State.proctorAckPending = true;
+      upsertTeamRecord('ACTIVE', 'Proctor Warning 1/1: Tab switch detected', true);
+      syncProctorOverlays();
+    } else {
+      State.tabSwitchWarnings++;
+      State.proctorAckPending = false;
+      syncProctorOverlays();
+      finishTeamRun('FAILED', 'Auto-submitted: repeated tab switching after final warning');
+    }
+  }
+
   function applyRemoteGameState(gameState, fallbackEnded) {
     let nextStatus = gameState && (gameState.status === 'WAITING' || gameState.status === 'LIVE' || gameState.status === 'ENDED')
       ? gameState.status
@@ -394,9 +479,27 @@
       nextStatus = 'ENDED';
     }
 
+    if (gameState && typeof gameState.proctorStrict === 'boolean') {
+      State.proctorStrict = gameState.proctorStrict;
+    }
+    if (gameState && typeof gameState.announcement === 'string') {
+      State.remoteAnnouncement = gameState.announcement;
+      const bar = document.getElementById('adminAnnouncementBar');
+      const txt = document.getElementById('adminAnnouncementText');
+      if (bar && txt) {
+        if (State.remoteAnnouncement.trim()) {
+          txt.textContent = State.remoteAnnouncement.trim();
+          bar.style.display = 'flex';
+        } else {
+          bar.style.display = 'none';
+        }
+      }
+    }
+
     State.remoteGameStatus = nextStatus;
     State.eventEndedRemote = nextStatus === 'ENDED';
     evaluateHostLock();
+    syncProctorOverlays();
 
     if (nextStatus === 'ENDED' && State.teamEntered && !State.gameEndedForTeam) {
       finishTeamRun('CLOSED', 'Event ended by Admin');
@@ -597,7 +700,18 @@
       State.sealsCleared++;
       State.points += LEVEL_REWARD_POINTS;
       document.getElementById('sealsCountDisplay').textContent = `${State.sealsCleared} / 4`;
-      updateAccountHud();
+      // Proctor listeners: fullscreen enforcement & tab-switch detection
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+      document.addEventListener(ev, syncProctorOverlays);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleTabSwitchViolation();
+    });
+  }
+  window.addEventListener('blur', handleTabSwitchViolation);
+
+  updateAccountHud();
     }
 
     applySealClearedUI(sealNum, ledgerLabel);
@@ -719,6 +833,9 @@
     if (typeof data.fuseCountdown === 'number') {
       State.fuseCountdown = Math.max(1, Math.min(60, data.fuseCountdown));
     }
+    if (typeof data.tabWarnings === 'number') {
+      State.tabSwitchWarnings = Math.max(0, Math.min(10, data.tabWarnings));
+    }
     if (data.fuseBoxOpen && !State.wireCut && data.status === 'ACTIVE') {
       State.fuseBoxOpen = true;
       const outer = document.getElementById('fuseBoxOuterShell');
@@ -755,7 +872,18 @@
     } catch (_) {}
 
     restoreStationProgressUI(teamData);
-    updateAccountHud();
+    // Proctor listeners: fullscreen enforcement & tab-switch detection
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+      document.addEventListener(ev, syncProctorOverlays);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleTabSwitchViolation();
+    });
+  }
+  window.addEventListener('blur', handleTabSwitchViolation);
+
+  updateAccountHud();
 
     const pwEl = document.getElementById('teamPasswordInput');
     if (pwEl) pwEl.value = '';
@@ -782,6 +910,10 @@
 
     window.switchDeskLevel(State.maxUnlockedLevel);
     evaluateHostLock();
+    if (!State.hostLocked && State.proctorStrict) {
+      requestGameFullscreen();
+    }
+    syncProctorOverlays();
     scheduleJitteredPoll();
     window.refreshLeaderboardFromServer();
   }
@@ -880,6 +1012,34 @@
     };
   }
 
+  async function tryAdminLoginAndRedirect(username, password) {
+    try {
+      const admRes = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login', username, password })
+      });
+      if (admRes.ok) {
+        const data = await admRes.json();
+        if (data && data.ok && data.token) {
+          try {
+            sessionStorage.setItem('p0_vault_zero_admin_token', JSON.stringify({
+              token: data.token,
+              username: data.username || username
+            }));
+          } catch (_) {}
+          setInlineMessage('teamEntryFeedback', 'Admin verified. Redirecting to Admin Console...', 'ok');
+          const target = (window.location && window.location.pathname && window.location.pathname.endsWith('.html'))
+            ? 'admin.html'
+            : '/admin';
+          window.location.href = target;
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   window.submitTeamAuth = async function () {
     if (State.teamEntered || State.authSubmitting) return;
 
@@ -892,17 +1052,18 @@
     const enteredPw = pwEl ? pwEl.value : '';
     const enteredMembers = (membersEl ? membersEl.value : '').trim().slice(0, 120);
     const action = State.authMode === 'login' ? 'login' : 'register';
+    const looksAdmin = /^(vaultadmin|admin)$/i.test(enteredName);
 
     if (enteredName.length < 2) {
       setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
       return;
     }
-    if (action === 'register' && (enteredPw.length < 4 || enteredPw.length > 64)) {
+    if (action === 'register' && !looksAdmin && (enteredPw.length < 4 || enteredPw.length > 64)) {
       setInlineMessage('teamEntryFeedback', 'Create a password between 4 and 64 characters.', 'warn');
       return;
     }
-    if (action === 'login' && !enteredPw) {
-      setInlineMessage('teamEntryFeedback', 'Enter your team password to log in.', 'warn');
+    if (!enteredPw) {
+      setInlineMessage('teamEntryFeedback', 'Enter your password to log in.', 'warn');
       return;
     }
 
@@ -910,12 +1071,19 @@
     if (submitBtn) submitBtn.disabled = true;
     setInlineMessage(
       'teamEntryFeedback',
-      action === 'register' ? 'Registering team in Firebase...' : 'Verifying team credentials...',
+      looksAdmin ? 'Checking Admin credentials...' : (action === 'register' ? 'Registering team in Firebase...' : 'Verifying credentials...'),
       ''
     );
 
     try {
+      // If user entered Admin credentials on the login page, redirect directly to Admin Portal
+      if (looksAdmin) {
+        const redirected = await tryAdminLoginAndRedirect(enteredName, enteredPw);
+        if (redirected) return;
+      }
+
       let result = null;
+      let lbStatus = 0;
 
       try {
         const apiRes = await fetch('/api/leaderboard', {
@@ -930,6 +1098,7 @@
             points: State.points
           })
         });
+        lbStatus = apiRes.status;
         const json = await apiRes.json();
         if (json && json.mode === 'firebase-rtdb') {
           State.storageMode = 'Firebase Synced';
@@ -938,6 +1107,12 @@
           result = json;
         }
       } catch (_) {}
+
+      // Also support custom Admin usernames entered on Team / Admin Login tab
+      if (action === 'login' && lbStatus === 404 && !looksAdmin) {
+        const redirected = await tryAdminLoginAndRedirect(enteredName, enteredPw);
+        if (redirected) return;
+      }
 
       if (!result) {
         result = await directFirebaseAuth(action, enteredName, enteredPw, enteredMembers);
@@ -988,7 +1163,18 @@
       const entryOverlay = document.getElementById('teamEntryOverlay');
       if (entryOverlay) entryOverlay.style.display = 'none';
     }
-    updateAccountHud();
+    // Proctor listeners: fullscreen enforcement & tab-switch detection
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+      document.addEventListener(ev, syncProctorOverlays);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleTabSwitchViolation();
+    });
+  }
+  window.addEventListener('blur', handleTabSwitchViolation);
+
+  updateAccountHud();
   }
 
   function evaluateHostLock() {
@@ -1124,7 +1310,7 @@
   // SEQUENTIAL NAVIGATION & PAID HINTS
   // ==========================================
   window.switchDeskLevel = function (lvl) {
-    if (!State.teamEntered || State.gameEndedForTeam) return;
+    if (!isConsolePlayable()) return;
 
     if (lvl > State.maxUnlockedLevel) {
       return;
@@ -1142,7 +1328,7 @@
   };
 
   window.purchaseHint = function (level, hintNum) {
-    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return;
+    if (!isConsolePlayable()) return;
     if (level > State.maxUnlockedLevel) return;
 
     const key = `${level}_${hintNum}`;
@@ -1165,7 +1351,18 @@
     State.points -= cost;
     State.hintsPaidCount++;
     State.purchasedHints.add(key);
-    updateAccountHud();
+    // Proctor listeners: fullscreen enforcement & tab-switch detection
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+      document.addEventListener(ev, syncProctorOverlays);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleTabSwitchViolation();
+    });
+  }
+  window.addEventListener('blur', handleTabSwitchViolation);
+
+  updateAccountHud();
 
     if (box) box.style.display = 'block';
     if (btn) {
@@ -1215,7 +1412,7 @@
   // END OF GAME: SURRENDER / FAIL / VICTORY
   // ==========================================
   window.requestSurrenderConfirm = function () {
-    if (!State.teamEntered || State.gameEndedForTeam) return;
+    if (!isConsolePlayable()) return;
     document.getElementById('surrenderInitBtn').style.display = 'none';
     document.getElementById('surrenderConfirmGroup').style.display = 'flex';
   };
@@ -1284,8 +1481,14 @@
   function finishTeamRun(outcome, reason) {
     if (State.gameEndedForTeam) return;
     State.gameEndedForTeam = true;
+    State.proctorAckPending = false;
     clearInterval(State.timerInterval);
     clearInterval(State.fuseTimerInterval);
+
+    const fsGate = document.getElementById('fullscreenGateOverlay');
+    const warnGate = document.getElementById('proctorWarningOverlay');
+    if (fsGate) fsGate.style.display = 'none';
+    if (warnGate) warnGate.style.display = 'none';
 
     State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
     upsertTeamRecord(outcome, reason, true);
@@ -1530,7 +1733,7 @@
   // LEVEL 1: AIRLOCK CRYPT-LOCK (6 ATTEMPTS)
   // ==========================================
   window.pressSafeDigit = function (d) {
-    if (!State.teamEntered || State.gameEndedForTeam || State.safeCracked || State.currentDigits.length >= 4) return;
+    if (!isConsolePlayable() || State.safeCracked || State.currentDigits.length >= 4) return;
     State.currentDigits.push(d);
     renderSafeSlots();
   };
@@ -1640,7 +1843,7 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked || State.currentLevel !== 1 || State.safeCracked) return;
+    if (!isConsolePlayable() || State.currentLevel !== 1 || State.safeCracked) return;
     if (document.getElementById('hostStandbyOverlay').style.display !== 'none') return;
     if (document.getElementById('teamEntryOverlay').style.display !== 'none') return;
     if (e.key >= '0' && e.key <= '9') {
@@ -2009,6 +2212,17 @@
       if (e.key === 'Enter') window.submitTeamAuth();
     });
   });
+
+  // Proctor listeners: fullscreen enforcement & tab-switch detection
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+      document.addEventListener(ev, syncProctorOverlays);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleTabSwitchViolation();
+    });
+  }
+  window.addEventListener('blur', handleTabSwitchViolation);
 
   updateAccountHud();
   loadHostContext();

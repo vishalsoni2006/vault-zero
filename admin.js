@@ -175,6 +175,18 @@
       btnEndInit.disabled = true;
       btnWait.disabled = true;
     }
+
+    const strict = AdminState.gameState.proctorStrict !== false;
+    const proctorBtn = document.getElementById('btnProctorToggle');
+    if (proctorBtn) {
+      proctorBtn.textContent = strict ? 'Proctor Mode: ON' : 'Proctor Mode: OFF';
+      proctorBtn.classList.toggle('on', strict);
+      proctorBtn.classList.toggle('off', !strict);
+    }
+
+    const ann = (AdminState.gameState && AdminState.gameState.announcement) || '';
+    const bTag = document.getElementById('broadcastStatusTag');
+    if (bTag) bTag.textContent = ann ? 'LIVE BANNER' : 'NONE ACTIVE';
     updateRoundClock();
   }
 
@@ -183,11 +195,25 @@
     const active = teams.filter((t) => t.status === 'ACTIVE').length;
     const escaped = teams.filter((t) => t.status === 'ESCAPED').length;
     const endedOthers = teams.filter((t) => t.status === 'FAILED' || t.status === 'SURRENDERED' || t.status === 'CLOSED').length;
+    const warningsTotal = teams.filter((t) => (t.tabWarnings || 0) > 0).length;
 
     document.getElementById('kpiTotalTeams').textContent = String(teams.length);
     document.getElementById('kpiActiveTeams').textContent = String(active);
     document.getElementById('kpiEscapedTeams').textContent = String(escaped);
     document.getElementById('kpiEndedTeams').textContent = String(endedOthers);
+    document.getElementById('kpiTabWarnings').textContent = String(warningsTotal);
+
+    const st1 = teams.filter((t) => (t.sealsCleared || 0) === 0).length;
+    const st2 = teams.filter((t) => (t.sealsCleared || 0) === 1).length;
+    const st3 = teams.filter((t) => (t.sealsCleared || 0) === 2).length;
+    const st4 = teams.filter((t) => (t.sealsCleared || 0) === 3).length;
+    const cl = teams.filter((t) => (t.sealsCleared || 0) >= 4).length;
+
+    document.getElementById('funnelSt1').textContent = String(st1);
+    document.getElementById('funnelSt2').textContent = String(st2);
+    document.getElementById('funnelSt3').textContent = String(st3);
+    document.getElementById('funnelSt4').textContent = String(st4);
+    document.getElementById('funnelCleared').textContent = String(cl);
   }
 
   function renderTable() {
@@ -198,7 +224,11 @@
     AdminState.teams.forEach((t, i) => rankMap.set(t.teamId, i + 1));
 
     const filtered = AdminState.teams.filter((t) => {
-      if (filterStatus !== 'ALL' && t.status !== filterStatus) return false;
+      if (filterStatus === 'WARNED') {
+        if ((t.tabWarnings || 0) <= 0) return false;
+      } else if (filterStatus !== 'ALL' && t.status !== filterStatus) {
+        return false;
+      }
       if (!query) return true;
       return `${t.teamName || ''} ${t.members || ''}`.toLowerCase().includes(query);
     });
@@ -216,14 +246,21 @@
     const tbody = document.getElementById('adminTeamsBody');
     if (pageRows.length === 0) {
       const msg = AdminState.teams.length === 0 ? 'No registered teams yet.' : 'No matching teams found.';
-      tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10">${msg}</td></tr>`;
       return;
     }
 
     tbody.innerHTML = pageRows
       .map((t) => {
         const rank = rankMap.get(t.teamId);
-        const delLabel = AdminState.pendingDeleteId === t.teamId ? 'Confirm Remove?' : 'Remove';
+        const delLabel = AdminState.pendingDeleteId === t.teamId ? 'Confirm?' : 'Remove';
+        const warns = Number(t.tabWarnings || 0);
+        const warnHtml = warns >= 2
+          ? `<span class="warn-pill critical">${warns} (AUTO-LOCK)</span>`
+          : (warns === 1 ? '<span class="warn-pill">1 WARN</span>' : '0');
+        const forceEndBtn = t.status === 'ACTIVE'
+          ? `<button type="button" class="row-mini-btn" onclick="forceCloseTeam('${escapeHtml(t.teamId)}')">End</button>`
+          : '';
         return `<tr>
           <td>#${rank}</td>
           <td>${escapeHtml(t.teamName)}</td>
@@ -232,8 +269,16 @@
           <td>${t.sealsCleared || 0} / 4</td>
           <td>${t.points ?? 500} PTS</td>
           <td>${t.hintsUsed || 0}</td>
+          <td>${warnHtml}</td>
           <td>${formatDuration(t.elapsedSeconds)}</td>
-          <td><button type="button" class="row-del-btn" onclick="deleteTeamRow('${escapeHtml(t.teamId)}')">${delLabel}</button></td>
+          <td>
+            <div class="row-actions-wrap">
+              <button type="button" class="row-mini-btn" onclick="adjustTeamScore('${escapeHtml(t.teamId)}', 50)">+50</button>
+              <button type="button" class="row-mini-btn" onclick="adjustTeamScore('${escapeHtml(t.teamId)}', -50)">-50</button>
+              ${forceEndBtn}
+              <button type="button" class="row-del-btn" onclick="deleteTeamRow('${escapeHtml(t.teamId)}')">${delLabel}</button>
+            </div>
+          </td>
         </tr>`;
       })
       .join('');
@@ -289,6 +334,46 @@
       renderAll();
     } catch (_) {
       setFeedback('adminActionFeedback', 'Network error executing command.', 'err');
+    }
+  };
+
+  window.toggleProctorMode = async function () {
+    const cur = AdminState.gameState.proctorStrict !== false;
+    const res = await callAdminApi({ action: 'setProctor', proctorStrict: !cur });
+    if (res.ok) {
+      AdminState.gameState = res.data.gameState || AdminState.gameState;
+      setFeedback('adminActionFeedback', res.data.message || 'Proctor policy updated.', 'ok');
+      renderAll();
+    }
+  };
+
+  window.sendBroadcast = async function (clearFlag) {
+    const inputEl = document.getElementById('broadcastInput');
+    const text = clearFlag ? '' : (inputEl ? inputEl.value.trim() : '');
+    if (clearFlag && inputEl) inputEl.value = '';
+    const res = await callAdminApi({ action: 'broadcast', announcement: text });
+    if (res.ok) {
+      AdminState.gameState = res.data.gameState || AdminState.gameState;
+      setFeedback('adminActionFeedback', res.data.message || 'Broadcast updated.', 'ok');
+      renderAll();
+    }
+  };
+
+  window.adjustTeamScore = async function (teamId, delta) {
+    const res = await callAdminApi({ action: 'adjustPoints', teamId, delta });
+    if (res.ok) {
+      AdminState.teams = Array.isArray(res.data.teams) ? res.data.teams : [];
+      setFeedback('adminActionFeedback', res.data.message || 'Points updated.', 'ok');
+      renderAll();
+    }
+  };
+
+  window.forceCloseTeam = async function (teamId) {
+    const res = await callAdminApi({ action: 'closeTeam', teamId });
+    if (res.ok) {
+      AdminState.teams = Array.isArray(res.data.teams) ? res.data.teams : [];
+      setFeedback('adminActionFeedback', res.data.message || 'Team closed.', 'warn');
+      renderAll();
     }
   };
 

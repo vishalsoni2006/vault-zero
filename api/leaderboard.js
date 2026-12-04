@@ -105,6 +105,19 @@ module.exports = async function handler(req, res) {
           });
         }
 
+        // Prevent teams from registering the reserved Admin username
+        try {
+          const admRes = await fetch(withAuth(`${baseUrl}/vaultZero/adminAuth.json`));
+          const admData = admRes.ok ? await admRes.json() : null;
+          const reserved = (admData && admData.username ? admData.username : 'vaultadmin').toLowerCase();
+          if (teamName.toLowerCase() === reserved || teamName.toLowerCase() === 'admin') {
+            return res.status(403).json({
+              ok: false,
+              error: 'That name is reserved for Admin access. Use Team / Admin Login or pick another team name.'
+            });
+          }
+        } catch (_) {}
+
         const teamId = makeCanonicalTeamId(teamName);
         const authUrl = withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`);
         const existingAuthRes = await fetch(authUrl);

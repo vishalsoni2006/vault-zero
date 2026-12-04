@@ -33,6 +33,12 @@
         "endedAt": {
           ".validate": "newData.isNumber() || !newData.exists()"
         },
+        "proctorStrict": {
+          ".validate": "newData.isBoolean()"
+        },
+        "announcement": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
         "updatedAt": {
           ".validate": "newData.isNumber()"
         }
@@ -129,6 +135,9 @@
           },
           "wireCutAttemptsLeft": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+          },
+          "tabWarnings": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
           },
           "updatedAt": {
             ".validate": "newData.isNumber()"
