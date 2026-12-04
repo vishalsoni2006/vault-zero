@@ -783,31 +783,39 @@
 
   </main>
 
-  <!-- Team Name Entry Gate (Prompts team before starting Station I) -->
+  <!-- Team Registration & Login Gate (Prompts team before starting or on refresh) -->
   <div class="suspect-modal-overlay" id="teamEntryOverlay" style="display: flex;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
-        <span class="dossier-badge">VAULT ZERO &middot; TEAM CHECK-IN</span>
-        <h2>Enter Team Name to Begin</h2>
+        <span class="dossier-badge">VAULT ZERO &middot; TEAM ACCESS</span>
+        <h2 id="teamAuthHeading">Register Team to Begin</h2>
       </div>
       <div class="login-body-box">
-        <p class="login-intro">
-          Enter your team name before starting Station I. Starting balance is <strong>500 PTS</strong>, each cleared station awards <strong>+100 PTS</strong>, and paid hints deduct from your account. Your progress syncs live to Firebase.
+        <div class="auth-mode-tabs" role="tablist" aria-label="Team Access Mode">
+          <button type="button" class="auth-tab-btn active" id="tabAuthRegister" onclick="setTeamAuthMode('register')">Register New Team</button>
+          <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team Login (Resume)</button>
+        </div>
+        <p class="login-intro" id="teamAuthIntro">
+          First time playing? Enter a unique team name and create a password so your progress saves to Firebase and you can log back in after a refresh.
         </p>
         <div class="login-input-grid">
           <div>
             <label class="d-label" for="teamNameInput">TEAM NAME *</label>
-            <input type="text" id="teamNameInput" class="desk-text-input" placeholder="e.g. Cipher Squad" maxlength="36" autocomplete="off">
+            <input type="text" id="teamNameInput" class="desk-text-input" placeholder="e.g. Cipher Squad" maxlength="40" autocomplete="off">
           </div>
           <div>
-            <label class="d-label" for="teamMembersInput">TEAM MEMBERS (OPTIONAL)</label>
-            <input type="text" id="teamMembersInput" class="desk-text-input" placeholder="e.g. Aryan, Meera, Kabir" maxlength="100" autocomplete="off">
+            <label class="d-label" for="teamPasswordInput" id="teamPasswordLabel">CREATE PASSWORD *</label>
+            <input type="password" id="teamPasswordInput" class="desk-text-input" placeholder="Minimum 4 characters" maxlength="64" autocomplete="current-password">
           </div>
+        </div>
+        <div id="teamMembersFieldWrap">
+          <label class="d-label" for="teamMembersInput">TEAM MEMBERS (OPTIONAL)</label>
+          <input type="text" id="teamMembersInput" class="desk-text-input" placeholder="e.g. Aryan, Meera, Kabir" maxlength="100" autocomplete="off">
         </div>
         <div class="console-inline-msg" id="teamEntryFeedback"></div>
       </div>
       <div class="dossier-footer">
-        <button type="button" class="desk-action-btn primary" onclick="registerTeamAndStart()">Begin Game</button>
+        <button type="button" class="desk-action-btn primary" id="teamAuthSubmitBtn" onclick="submitTeamAuth()">Create Team &amp; Begin</button>
       </div>
     </div>
   </div>

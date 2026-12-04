@@ -8,7 +8,8 @@
 
   const ACTIVE_TEAM_KEY = 'p0_active_team';
   const ACTIVE_GAME_KEY = 'p0_active_game';
-  const LEADERBOARD_KEY = 'p0_vault_zero_leaderboard';
+  const LEGACY_LEADERBOARD_KEY = 'p0_vault_zero_leaderboard';
+  const LAST_TEAM_NAME_KEY = 'p0_vault_zero_last_team';
   const EVENT_ENDED_KEY = 'p0_vault_zero_event_ended';
 
   const HINT_COSTS = { 1: 50, 2: 100 };
@@ -75,12 +76,16 @@
     returnUrl: '',
     hostLocked: false,
     teamEntered: false,
+    authMode: 'register',
+    authSubmitting: false,
 
     firebaseUrl: '',
     leaderboardPath: 'vaultZero/teams',
+    authPath: 'vaultZero/auth',
     eventStatePath: 'vaultZero/eventEnded',
-    storageMode: 'Local Session',
+    storageMode: 'Firebase Synced',
     eventEndedRemote: false,
+    lastSubmittedEntry: null,
     cachedTeams: [],
     lbPage: 1,
     waitPage: 1,
@@ -148,24 +153,94 @@
     return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
   }
 
-  function makeTeamIdFromName(name) {
-    const slug = String(name || 'team').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'team';
-    const rand = Math.random().toString(36).slice(2, 7);
-    return `t_${slug}_${Date.now().toString(36)}_${rand}`;
+  function normalizeTeamNameKey(name) {
+    return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
-  function readLocalLeaderboard() {
-    try {
-      return JSON.parse(localStorage.getItem(LEADERBOARD_KEY) || '[]');
-    } catch (_) {
-      return [];
+  function fnv1aHex(str) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
     }
+    return (hash >>> 0).toString(16).padStart(8, '0').slice(0, 6);
   }
 
-  function writeLocalLeaderboard(list) {
+  function makeCanonicalTeamId(name) {
+    const normalized = normalizeTeamNameKey(name);
+    const slug = normalized.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'team';
+    return `team_${slug}_${fnv1aHex(normalized)}`;
+  }
+
+  function randomSaltHex() {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return `${Math.random().toString(16).slice(2, 10)}${Math.random().toString(16).slice(2, 10)}`.slice(0, 16);
+  }
+
+  // Compact pure-JS SHA-256 fallback only used when Web Crypto is unavailable (e.g. file://)
+  function sha256Fallback(ascii) {
+    function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+    const maxWord = Math.pow(2, 32);
+    const words = [];
+    const asciiBitLength = ascii.length * 8;
+    const hash = [];
+    const k = [];
+    let primeCounter = 0;
+    const isComposite = {};
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    ascii += '\x80';
+    while (ascii.length % 64 - 56) ascii += '\x00';
+    for (let i = 0; i < ascii.length; i++) {
+      const j = ascii.charCodeAt(i);
+      words[i >> 2] |= j << ((3 - i) % 4) * 8;
+    }
+    words[words.length] = (asciiBitLength / maxWord) | 0;
+    words[words.length] = asciiBitLength;
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, j += 16);
+      const oldHash = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15], w2 = w[i - 2];
+        const a = hash[0], e = hash[4];
+        const temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i]
+          + (w[i] = i < 16 ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+        const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash.unshift((temp1 + temp2) | 0);
+        hash.pop();
+        hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    let result = '';
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j + 1; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        result += (b < 16 ? '0' : '') + b.toString(16);
+      }
+    }
+    return result;
+  }
+
+  async function sha256HexClient(str) {
     try {
-      localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
+      if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const data = new TextEncoder().encode(String(str));
+        const digest = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+      }
     } catch (_) {}
+    const utf8 = unescape(encodeURIComponent(String(str)));
+    return sha256Fallback(utf8);
   }
 
   function isEventEnded() {
@@ -194,21 +269,30 @@
 
   function mergeTeamList(remoteList) {
     const map = new Map();
-    readLocalLeaderboard().forEach((r) => {
-      if (r && r.teamId) map.set(r.teamId, r);
-    });
     (remoteList || []).forEach((r) => {
-      if (!r || !r.teamId) return;
+      if (!r || !r.teamId || !r.teamName) return;
       const existing = map.get(r.teamId);
-      if (!existing || (r.updatedAtMs || 0) >= (existing.updatedAtMs || 0)) {
+      const rTime = r.updatedAtMs || r.updatedAt || 0;
+      const eTime = existing ? (existing.updatedAtMs || existing.updatedAt || 0) : -1;
+      if (!existing || rTime >= eTime) {
         map.set(r.teamId, r);
       }
     });
+    if (State.teamEntered && State.lastSubmittedEntry && State.lastSubmittedEntry.teamId) {
+      const cur = State.lastSubmittedEntry;
+      const existing = map.get(cur.teamId);
+      const curTime = cur.updatedAtMs || cur.updatedAt || 0;
+      const exTime = existing ? (existing.updatedAtMs || existing.updatedAt || 0) : -1;
+      if (!existing || curTime >= exTime) {
+        map.set(cur.teamId, cur);
+      }
+    }
     return sortRecords(Array.from(map.values()));
   }
 
   function buildCurrentEntry(statusLabel, reason) {
     return {
+      action: 'upsert',
       teamId: State.teamId,
       teamName: State.teamName,
       members: State.teamMembers,
@@ -221,6 +305,16 @@
       points: State.points,
       hintsUsed: State.hintsPaidCount,
       elapsedSeconds: State.elapsedSeconds,
+      maxUnlockedLevel: State.maxUnlockedLevel,
+      purchasedHints: Array.from(State.purchasedHints),
+      attemptsLeft: State.attemptsLeft,
+      riddleAttemptsLeft: State.riddleAttemptsLeft,
+      weighsRemaining: State.weighsRemaining,
+      cellDeclareAttemptsLeft: State.cellDeclareAttemptsLeft,
+      fuseLatchAttemptsLeft: State.fuseLatchAttemptsLeft,
+      fuseBoxOpen: State.fuseBoxOpen,
+      fuseCountdown: State.fuseCountdown,
+      wireCutAttemptsLeft: State.wireCutAttemptsLeft,
       updatedAtMs: Date.now()
     };
   }
@@ -272,12 +366,7 @@
   function upsertTeamRecord(statusLabel, reason, immediate = false) {
     if (!State.teamEntered) return;
     const entry = buildCurrentEntry(statusLabel, reason);
-
-    const records = readLocalLeaderboard();
-    const idx = records.findIndex((r) => r.teamId === State.teamId);
-    if (idx >= 0) records[idx] = entry;
-    else records.push(entry);
-    writeLocalLeaderboard(records);
+    State.lastSubmittedEntry = entry;
     State.cachedTeams = mergeTeamList(State.cachedTeams);
 
     if (syncChannel) {
@@ -442,22 +531,24 @@
     }
   }
 
-  function markSealCleared(sealNum, ledgerLabel) {
+  const SEAL_LEDGER_LABELS = {
+    1: '01. Airlock Crypt-Lock',
+    2: '02. Three Ephemera',
+    3: '03. Plasma Cell C',
+    4: '04. Junction Box 4B'
+  };
+
+  function applySealClearedUI(sealNum, ledgerLabel) {
     const card = document.getElementById(`cardSeal${sealNum}`);
     const badge = document.getElementById(`badgeSeal${sealNum}`);
     const tab = document.getElementById(`tabLvl${sealNum}`);
     const note = document.getElementById(`noteSeal${sealNum}`);
     const key = `seal${sealNum}`;
 
-    if (SEAL_SCHEMATICS[key] && !SEAL_SCHEMATICS[key].unlocked) {
+    if (SEAL_SCHEMATICS[key]) {
       SEAL_SCHEMATICS[key].unlocked = true;
       SEAL_SCHEMATICS[key].status = 'CLEARED';
-      State.sealsCleared++;
-      State.points += LEVEL_REWARD_POINTS;
-      document.getElementById('sealsCountDisplay').textContent = `${State.sealsCleared} / 4`;
-      updateAccountHud();
     }
-
     if (card) {
       card.classList.remove('locked-folio');
       card.classList.add('unlocked-seal');
@@ -466,17 +557,29 @@
     if (tab) tab.classList.add('completed');
     if (note) {
       note.classList.add('done');
-      note.innerHTML = `<span class="box-mark"></span> ${ledgerLabel}`;
+      note.innerHTML = `<span class="box-mark"></span> ${ledgerLabel || SEAL_LEDGER_LABELS[sealNum] || `0${sealNum}. Cleared`}`;
     }
-
     if (sealNum < 4) {
       unlockStationTab(sealNum + 1);
     }
+  }
+
+  function markSealCleared(sealNum, ledgerLabel) {
+    const key = `seal${sealNum}`;
+
+    if (SEAL_SCHEMATICS[key] && !SEAL_SCHEMATICS[key].unlocked) {
+      State.sealsCleared++;
+      State.points += LEVEL_REWARD_POINTS;
+      document.getElementById('sealsCountDisplay').textContent = `${State.sealsCleared} / 4`;
+      updateAccountHud();
+    }
+
+    applySealClearedUI(sealNum, ledgerLabel);
     upsertTeamRecord('ACTIVE', `Cleared Station ${sealNum}`, true);
   }
 
   // ==========================================
-  // TEAM NAME CHECK-IN & HOST INITIALIZATION
+  // TEAM AUTHENTICATION (REGISTER & REFRESH LOGIN)
   // ==========================================
   function normalizeMembers(raw) {
     if (Array.isArray(raw)) return raw.filter(Boolean).join(', ');
@@ -491,34 +594,332 @@
     return '';
   }
 
-  window.registerTeamAndStart = function () {
-    if (State.teamEntered) return;
+  window.setTeamAuthMode = function (mode) {
+    State.authMode = mode === 'login' ? 'login' : 'register';
+    const isLogin = State.authMode === 'login';
+
+    const tabReg = document.getElementById('tabAuthRegister');
+    const tabLogin = document.getElementById('tabAuthLogin');
+    const heading = document.getElementById('teamAuthHeading');
+    const intro = document.getElementById('teamAuthIntro');
+    const pwLabel = document.getElementById('teamPasswordLabel');
+    const pwInput = document.getElementById('teamPasswordInput');
+    const membersWrap = document.getElementById('teamMembersFieldWrap');
+    const submitBtn = document.getElementById('teamAuthSubmitBtn');
+
+    if (tabReg) tabReg.classList.toggle('active', !isLogin);
+    if (tabLogin) tabLogin.classList.toggle('active', isLogin);
+    if (heading) heading.textContent = isLogin ? 'Team Login (Resume Run)' : 'Register Team to Begin';
+    if (intro) {
+      intro.textContent = isLogin
+        ? 'Refreshed or switching devices? Enter your registered team name and password to restore your Firebase score, unlocked stations, and points.'
+        : 'First time playing? Enter a unique team name and create a password so your progress saves to Firebase and you can log back in after a refresh.';
+    }
+    if (pwLabel) pwLabel.textContent = isLogin ? 'TEAM PASSWORD *' : 'CREATE PASSWORD *';
+    if (pwInput) {
+      pwInput.placeholder = isLogin ? 'Enter your team password' : 'Minimum 4 characters';
+      pwInput.value = '';
+    }
+    if (membersWrap) membersWrap.style.display = isLogin ? 'none' : 'block';
+    if (submitBtn) submitBtn.textContent = isLogin ? 'Login & Resume' : 'Create Team & Begin';
+    setInlineMessage('teamEntryFeedback', '', '');
+  };
+
+  function restoreStationProgressUI(data) {
+    // 1. Restore purchased hints
+    const hintsList = Array.isArray(data.purchasedHints) ? data.purchasedHints : [];
+    State.purchasedHints = new Set(hintsList);
+    hintsList.forEach((key) => {
+      const [lvlStr, numStr] = String(key).split('_');
+      const lvl = Number(lvlStr);
+      const hintNum = Number(numStr);
+      const box = document.getElementById(`hintBox${key}`);
+      const btn = document.getElementById(`btnHint${key}`);
+      if (box) box.style.display = 'block';
+      if (btn) {
+        btn.classList.add('owned');
+        btn.textContent = lvl === 4
+          ? (hintNum === 1 ? 'Color Hint (OWNED)' : 'Wire Hint (OWNED)')
+          : `Hint ${hintNum} (OWNED)`;
+      }
+    });
+
+    // 2. Restore cleared stations & unlock tabs
+    const cleared = Math.max(0, Math.min(4, Number(data.sealsCleared) || 0));
+    State.sealsCleared = cleared;
+    State.maxUnlockedLevel = Math.max(1, Math.min(4, Number(data.maxUnlockedLevel) || Math.min(4, cleared + 1)));
+
+    for (let s = 1; s <= cleared; s++) {
+      applySealClearedUI(s, SEAL_LEDGER_LABELS[s]);
+    }
+    for (let u = 1; u <= State.maxUnlockedLevel; u++) {
+      unlockStationTab(u);
+    }
+
+    // 3. Restore remaining station attempt limits
+    if (cleared >= 1) State.safeCracked = true;
+    if (typeof data.attemptsLeft === 'number') State.attemptsLeft = Math.max(0, Math.min(6, data.attemptsLeft));
+    const safeAtt = document.getElementById('safeAttemptsRemaining');
+    if (safeAtt) safeAtt.textContent = `${State.attemptsLeft} / 6`;
+
+    if (cleared >= 2) State.riddleSolved = true;
+    if (typeof data.riddleAttemptsLeft === 'number') State.riddleAttemptsLeft = Math.max(0, Math.min(4, data.riddleAttemptsLeft));
+    const ridAtt = document.getElementById('riddleAttemptsRemaining');
+    if (ridAtt) ridAtt.textContent = `${State.riddleAttemptsLeft} / 4`;
+
+    if (cleared >= 3) State.cellFound = true;
+    if (typeof data.weighsRemaining === 'number') State.weighsRemaining = Math.max(0, Math.min(2, data.weighsRemaining));
+    const weighEl = document.getElementById('deskWeighsRemaining');
+    if (weighEl) weighEl.textContent = `${State.weighsRemaining} / 2`;
+    if (typeof data.cellDeclareAttemptsLeft === 'number') {
+      State.cellDeclareAttemptsLeft = Math.max(0, Math.min(2, data.cellDeclareAttemptsLeft));
+    }
+    const declEl = document.getElementById('scaleDeclareAttempts');
+    if (declEl) declEl.textContent = `${State.cellDeclareAttemptsLeft} / 2`;
+
+    if (cleared >= 4) State.wireCut = true;
+    if (typeof data.fuseLatchAttemptsLeft === 'number') {
+      State.fuseLatchAttemptsLeft = Math.max(0, Math.min(3, data.fuseLatchAttemptsLeft));
+    }
+    const latchEl = document.getElementById('fuseStage1Attempts');
+    if (latchEl) latchEl.textContent = `${State.fuseLatchAttemptsLeft} / 3`;
+
+    if (typeof data.wireCutAttemptsLeft === 'number') {
+      State.wireCutAttemptsLeft = Math.max(0, Math.min(2, data.wireCutAttemptsLeft));
+    }
+    const cutEl = document.getElementById('wireCutAttempts');
+    if (cutEl) cutEl.textContent = `${State.wireCutAttemptsLeft} / 2`;
+
+    if (typeof data.fuseCountdown === 'number') {
+      State.fuseCountdown = Math.max(1, Math.min(60, data.fuseCountdown));
+    }
+    if (data.fuseBoxOpen && !State.wireCut && data.status === 'ACTIVE') {
+      State.fuseBoxOpen = true;
+      const outer = document.getElementById('fuseBoxOuterShell');
+      const inner = document.getElementById('fuseBoxInnerChamber');
+      if (outer) outer.style.display = 'none';
+      if (inner) inner.style.display = 'flex';
+      startFuseCountdown();
+    }
+
+    const sealsEl = document.getElementById('sealsCountDisplay');
+    if (sealsEl) sealsEl.textContent = `${State.sealsCleared} / 4`;
+    const clockEl = document.getElementById('escapeClockDisplay');
+    if (clockEl) clockEl.textContent = formatDuration(State.elapsedSeconds);
+  }
+
+  function activateAuthenticatedTeam(teamData) {
+    State.teamId = sanitizeTeamId(teamData.teamId || makeCanonicalTeamId(teamData.teamName));
+    State.teamName = String(teamData.teamName || '').trim();
+    State.teamMembers = String(teamData.members || '').trim();
+    State.teamCode = String(teamData.teamCode || State.teamCode || 'TEAM');
+    State.points = typeof teamData.points === 'number' ? teamData.points : STARTING_POINTS;
+    State.hintsPaidCount = typeof teamData.hintsUsed === 'number' ? teamData.hintsUsed : 0;
+    State.elapsedSeconds = typeof teamData.elapsedSeconds === 'number' ? teamData.elapsedSeconds : 0;
+    State.teamEntered = true;
+    State.lastSubmittedEntry = { ...teamData, updatedAtMs: teamData.updatedAt || Date.now() };
+    State.cachedTeams = mergeTeamList(State.cachedTeams);
+
+    try {
+      localStorage.setItem(LAST_TEAM_NAME_KEY, State.teamName);
+    } catch (_) {}
+
+    restoreStationProgressUI(teamData);
+    updateAccountHud();
+
+    const pwEl = document.getElementById('teamPasswordInput');
+    if (pwEl) pwEl.value = '';
+    const entryOverlay = document.getElementById('teamEntryOverlay');
+    if (entryOverlay) entryOverlay.style.display = 'none';
+
+    const savedStatus = teamData.status || 'ACTIVE';
+    if (savedStatus === 'ESCAPED' || savedStatus === 'FAILED' || savedStatus === 'SURRENDERED') {
+      State.gameEndedForTeam = true;
+      clearInterval(State.timerInterval);
+      clearInterval(State.fuseTimerInterval);
+      showWaitingHallOverlay(savedStatus, teamData.reason || 'Run ended');
+      return;
+    }
+
+    window.switchDeskLevel(State.maxUnlockedLevel);
+    if (!State.hostLocked && !State.gameEndedForTeam) {
+      startEscapeClock();
+      window.refreshLeaderboardFromServer();
+    }
+  }
+
+  async function directFirebaseAuth(action, teamName, password, members) {
+    if (!State.firebaseUrl) {
+      throw new Error('Firebase server unavailable. Deploy on Vercel or check your connection.');
+    }
+    const teamId = makeCanonicalTeamId(teamName);
+    const authUrl = `${State.firebaseUrl}/${State.authPath}/${encodeURIComponent(teamId)}.json`;
+    const teamUrl = `${State.firebaseUrl}/${State.leaderboardPath}/${encodeURIComponent(teamId)}.json`;
+
+    if (action === 'register') {
+      const checkRes = await fetch(authUrl);
+      if (checkRes.ok) {
+        const existing = await checkRes.json();
+        if (existing !== null) {
+          return {
+            ok: false,
+            error: 'This team name is already registered. Switch to Team Login and enter your password.'
+          };
+        }
+      }
+      const salt = randomSaltHex();
+      const passwordHash = await sha256HexClient(`${salt}:${password}`);
+      const putAuth = await fetch(authUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teamId, teamName, salt, passwordHash, createdAt: Date.now() })
+      });
+      if (!putAuth.ok) {
+        return {
+          ok: false,
+          error: putAuth.status === 401 || putAuth.status === 403
+            ? 'Team name already exists. Use Team Login to resume.'
+            : 'Could not register team in Firebase.'
+        };
+      }
+      const initialTeam = {
+        teamId,
+        teamName,
+        members,
+        teamCode: State.teamCode || 'TEAM',
+        gameNumber: 3,
+        gameName: 'Vault Zero',
+        status: 'ACTIVE',
+        reason: 'Registered & entered Station I',
+        sealsCleared: 0,
+        points: State.points,
+        hintsUsed: 0,
+        elapsedSeconds: 0,
+        maxUnlockedLevel: 1,
+        purchasedHints: [],
+        attemptsLeft: 6,
+        riddleAttemptsLeft: 4,
+        weighsRemaining: 2,
+        cellDeclareAttemptsLeft: 2,
+        fuseLatchAttemptsLeft: 3,
+        fuseBoxOpen: false,
+        fuseCountdown: 60,
+        wireCutAttemptsLeft: 2,
+        updatedAt: Date.now()
+      };
+      const putTeam = await fetch(teamUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(initialTeam)
+      });
+      if (!putTeam.ok) {
+        return { ok: false, error: 'Failed to create team score record in Firebase.' };
+      }
+      State.storageMode = 'Firebase Direct';
+      return { ok: true, payload: initialTeam };
+    }
+
+    const [aRes, tRes] = await Promise.all([fetch(authUrl), fetch(teamUrl)]);
+    if (!aRes.ok) return { ok: false, error: 'Could not reach Firebase authentication.' };
+    const authData = await aRes.json();
+    if (!authData || !authData.salt || !authData.passwordHash) {
+      return { ok: false, error: 'Team not found. Check spelling or register as a new team.' };
+    }
+    const candidate = await sha256HexClient(`${authData.salt}:${password}`);
+    if (candidate !== authData.passwordHash) {
+      return { ok: false, error: 'Incorrect password for this team.' };
+    }
+    const teamData = tRes.ok ? await tRes.json() : null;
+    State.storageMode = 'Firebase Direct';
+    return {
+      ok: true,
+      payload: teamData || {
+        teamId,
+        teamName: authData.teamName || teamName,
+        status: 'ACTIVE',
+        points: STARTING_POINTS
+      }
+    };
+  }
+
+  window.submitTeamAuth = async function () {
+    if (State.teamEntered || State.authSubmitting) return;
+
     const nameEl = document.getElementById('teamNameInput');
+    const pwEl = document.getElementById('teamPasswordInput');
     const membersEl = document.getElementById('teamMembersInput');
-    const enteredName = (nameEl ? nameEl.value : '').trim();
-    const enteredMembers = (membersEl ? membersEl.value : '').trim();
+    const submitBtn = document.getElementById('teamAuthSubmitBtn');
+
+    const enteredName = (nameEl ? nameEl.value : '').trim().slice(0, 40);
+    const enteredPw = pwEl ? pwEl.value : '';
+    const enteredMembers = (membersEl ? membersEl.value : '').trim().slice(0, 120);
+    const action = State.authMode === 'login' ? 'login' : 'register';
 
     if (enteredName.length < 2) {
       setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
       return;
     }
-
-    State.teamName = enteredName;
-    if (enteredMembers) State.teamMembers = enteredMembers;
-    if (!State.teamId || State.teamId.startsWith('t_17') || State.teamId.indexOf('_') === 1) {
-      State.teamId = makeTeamIdFromName(enteredName);
+    if (action === 'register' && (enteredPw.length < 4 || enteredPw.length > 64)) {
+      setInlineMessage('teamEntryFeedback', 'Create a password between 4 and 64 characters.', 'warn');
+      return;
     }
-    State.teamEntered = true;
+    if (action === 'login' && !enteredPw) {
+      setInlineMessage('teamEntryFeedback', 'Enter your team password to log in.', 'warn');
+      return;
+    }
 
-    const entryOverlay = document.getElementById('teamEntryOverlay');
-    if (entryOverlay) entryOverlay.style.display = 'none';
+    State.authSubmitting = true;
+    if (submitBtn) submitBtn.disabled = true;
+    setInlineMessage(
+      'teamEntryFeedback',
+      action === 'register' ? 'Registering team in Firebase...' : 'Verifying team credentials...',
+      ''
+    );
 
-    updateAccountHud();
-    if (!State.hostLocked && !State.gameEndedForTeam) {
-      startEscapeClock();
-      upsertTeamRecord('ACTIVE', 'Entered Station I', true);
+    try {
+      let result = null;
+
+      try {
+        const apiRes = await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            teamName: enteredName,
+            password: enteredPw,
+            members: enteredMembers,
+            teamCode: State.teamCode || 'TEAM',
+            points: State.points
+          })
+        });
+        const json = await apiRes.json();
+        if (json && json.mode === 'firebase-rtdb') {
+          State.storageMode = 'Firebase Synced';
+          result = json;
+        } else if (!apiRes.ok && json && json.error) {
+          result = json;
+        }
+      } catch (_) {}
+
+      if (!result) {
+        result = await directFirebaseAuth(action, enteredName, enteredPw, enteredMembers);
+      }
+
+      if (!result || !result.ok || !result.payload) {
+        setInlineMessage('teamEntryFeedback', (result && result.error) || 'Authentication failed.', 'err');
+        return;
+      }
+
+      activateAuthenticatedTeam(result.payload);
+    } catch (err) {
+      setInlineMessage('teamEntryFeedback', err.message || 'Network error verifying Firebase credentials.', 'err');
+    } finally {
+      State.authSubmitting = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   };
+
+  window.registerTeamAndStart = window.submitTeamAuth;
 
   function applyHostPayload(payload) {
     if (!payload || typeof payload !== 'object') return;
@@ -582,6 +983,11 @@
   }
 
   function loadHostContext() {
+    // 0. Purge any legacy local/demo leaderboard cache so only Firebase registered teams show
+    try {
+      localStorage.removeItem(LEGACY_LEADERBOARD_KEY);
+    } catch (_) {}
+
     // 1. Load static firebase-config.js defaults if set
     try {
       if (typeof window.VAULT_FIREBASE_CONFIG === 'object' && window.VAULT_FIREBASE_CONFIG) {
@@ -597,13 +1003,23 @@
       }
     } catch (_) {}
 
-    // 2. Read shared localStorage team context set by external host portal
+    // 2. If user played previously in this browser, switch gate to Login tab with saved Team Name
+    try {
+      const lastTeam = (localStorage.getItem(LAST_TEAM_NAME_KEY) || '').trim();
+      if (lastTeam.length >= 2) {
+        window.setTeamAuthMode('login');
+        const nameInput = document.getElementById('teamNameInput');
+        if (nameInput && !nameInput.value) nameInput.value = lastTeam;
+      }
+    } catch (_) {}
+
+    // 3. Read shared localStorage team context set by external host portal
     try {
       const savedTeam = JSON.parse(localStorage.getItem(ACTIVE_TEAM_KEY) || 'null');
       if (savedTeam) applyHostPayload(savedTeam);
     } catch (_) {}
 
-    // 3. Read URL query params passed by external portal
+    // 4. Read URL query params passed by external portal
     try {
       const params = new URLSearchParams(window.location.search);
       const urlPayload = {};
@@ -625,14 +1041,14 @@
       applyHostPayload(urlPayload);
     } catch (_) {}
 
-    State.cachedTeams = mergeTeamList([]);
+    State.cachedTeams = [];
     evaluateHostLock();
     window.refreshLeaderboardFromServer();
   }
 
   function startEscapeClock() {
     clearInterval(State.timerInterval);
-    State.startTime = Date.now();
+    State.startTime = Date.now() - (State.elapsedSeconds || 0) * 1000;
     State.timerInterval = setInterval(() => {
       if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return;
       State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
@@ -752,15 +1168,7 @@
     finishTeamRun('SURRENDERED', `Surrendered at Station ${State.currentLevel}`);
   };
 
-  function finishTeamRun(outcome, reason) {
-    if (State.gameEndedForTeam) return;
-    State.gameEndedForTeam = true;
-    clearInterval(State.timerInterval);
-    clearInterval(State.fuseTimerInterval);
-
-    State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
-    upsertTeamRecord(outcome, reason, true);
-
+  function showWaitingHallOverlay(outcome, reason) {
     const headerStrip = document.getElementById('endWaitHeaderStrip');
     headerStrip.classList.remove('header-escaped', 'header-failed', 'header-surrendered');
 
@@ -804,6 +1212,17 @@
     scheduleJitteredPoll();
   }
 
+  function finishTeamRun(outcome, reason) {
+    if (State.gameEndedForTeam) return;
+    State.gameEndedForTeam = true;
+    clearInterval(State.timerInterval);
+    clearInterval(State.fuseTimerInterval);
+
+    State.elapsedSeconds = Math.floor((Date.now() - State.startTime) / 1000);
+    upsertTeamRecord(outcome, reason, true);
+    showWaitingHallOverlay(outcome, reason);
+  }
+
   function renderPaginatedTable(opts) {
     const ended = isEventEnded();
     const sorted = sortRecords(State.cachedTeams);
@@ -832,7 +1251,8 @@
 
     if (opts.tbodyEl) {
       if (pageRows.length === 0) {
-        opts.tbodyEl.innerHTML = '<tr><td colspan="6">No matching teams found.</td></tr>';
+        const emptyText = sorted.length === 0 ? 'No registered teams yet.' : 'No matching teams found.';
+        opts.tbodyEl.innerHTML = `<tr><td colspan="6">${emptyText}</td></tr>`;
       } else {
         opts.tbodyEl.innerHTML = pageRows
           .map((rec) => {
@@ -982,8 +1402,7 @@
         const savedTeam = JSON.parse(e.newValue || 'null');
         if (savedTeam) applyHostPayload(savedTeam);
       } catch (_) {}
-    } else if (e.key === EVENT_ENDED_KEY || e.key === LEADERBOARD_KEY) {
-      State.cachedTeams = mergeTeamList([]);
+    } else if (e.key === EVENT_ENDED_KEY) {
       if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
       if (document.getElementById('endGameWaitOverlay').style.display === 'flex') renderWaitingHall();
     }
@@ -1000,7 +1419,6 @@
     } else if (data.type === 'END_GAME_FOR_ALL') {
       setEventEndedFlag(true);
       if (Array.isArray(data.leaderboard)) {
-        writeLocalLeaderboard(data.leaderboard);
         State.cachedTeams = mergeTeamList(data.leaderboard);
       }
       if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
@@ -1019,7 +1437,6 @@
     endEventForAll(leaderboard) {
       setEventEndedFlag(true);
       if (Array.isArray(leaderboard)) {
-        writeLocalLeaderboard(leaderboard);
         State.cachedTeams = mergeTeamList(leaderboard);
       }
       if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') renderLiveLeaderboard();
@@ -1515,17 +1932,14 @@
   };
 
   const teamNameEl = document.getElementById('teamNameInput');
+  const teamPasswordEl = document.getElementById('teamPasswordInput');
   const teamMembersEl = document.getElementById('teamMembersInput');
-  if (teamNameEl) {
-    teamNameEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') window.registerTeamAndStart();
+  [teamNameEl, teamPasswordEl, teamMembersEl].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.submitTeamAuth();
     });
-  }
-  if (teamMembersEl) {
-    teamMembersEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') window.registerTeamAndStart();
-    });
-  }
+  });
 
   updateAccountHud();
   loadHostContext();

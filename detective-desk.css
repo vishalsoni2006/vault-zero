@@ -1915,6 +1915,36 @@ button {
   color: #3a342a;
 }
 
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.auth-tab-btn {
+  padding: 9px 12px;
+  background: #e4d8bd;
+  border: 1px solid var(--vellum-edge);
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b503e;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.auth-tab-btn:hover {
+  border-color: var(--brass-dim);
+  color: var(--ink);
+}
+
+.auth-tab-btn.active {
+  background: #1a1e24;
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
 .login-input-grid {
   display: grid;
   grid-template-columns: 1fr 1.2fr;

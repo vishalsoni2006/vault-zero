@@ -3,6 +3,28 @@
     ".read": false,
     ".write": false,
     "vaultZero": {
+      "auth": {
+        "$teamId": {
+          ".read": true,
+          ".write": "!data.exists()",
+          ".validate": "newData.hasChildren(['teamId', 'teamName', 'salt', 'passwordHash'])",
+          "teamId": {
+            ".validate": "newData.isString() && newData.val() == $teamId && newData.val().length >= 1 && newData.val().length <= 64"
+          },
+          "teamName": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
+          },
+          "salt": {
+            ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64"
+          },
+          "passwordHash": {
+            ".validate": "newData.isString() && newData.val().length == 64"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
       "teams": {
         ".read": true,
         "$teamId": {
@@ -43,6 +65,36 @@
           },
           "elapsedSeconds": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+          },
+          "maxUnlockedLevel": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4"
+          },
+          "purchasedHints": {
+            ".validate": "newData.exists()"
+          },
+          "attemptsLeft": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6"
+          },
+          "riddleAttemptsLeft": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+          },
+          "weighsRemaining": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+          },
+          "cellDeclareAttemptsLeft": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+          },
+          "fuseLatchAttemptsLeft": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "fuseBoxOpen": {
+            ".validate": "newData.isBoolean()"
+          },
+          "fuseCountdown": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60"
+          },
+          "wireCutAttemptsLeft": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
           },
           "updatedAt": {
             ".validate": "newData.isNumber()"
