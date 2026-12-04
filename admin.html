@@ -19,7 +19,6 @@
         <h1>Admin Portal Sign-In</h1>
       </div>
       <div class="admin-card-body">
-        <p class="admin-muted">Sign in to manage round controls and team standings.</p>
         <div class="field-group">
           <label for="adminUsernameInput">ADMIN USERNAME</label>
           <input type="text" id="adminUsernameInput" placeholder="Enter admin username" autocomplete="username">
@@ -56,7 +55,6 @@
         <div class="control-info">
           <span class="section-tag">GLOBAL ROUND CONTROL</span>
           <h3 id="controlStatusTitle">Standby — Ready to Start</h3>
-          <p id="controlStatusDesc">Teams are held at standby until you start the round.</p>
           <div class="inline-feedback" id="adminActionFeedback"></div>
         </div>
 
@@ -115,10 +113,9 @@
       <section class="ops-row">
         <div class="ops-card">
           <div class="ops-head">
-            <span class="section-tag">ANTI-CHEAT PROCTOR GUARD</span>
+            <span class="section-tag">PROCTOR GUARD</span>
             <button type="button" class="btn-proctor on" id="btnProctorToggle" onclick="toggleProctorMode()">Proctor Mode: ON</button>
           </div>
-          <p class="admin-muted">Requires fullscreen gameplay for all active teams, issues 1 warning on tab switch, and automatically submits &amp; locks the team on a repeated switch.</p>
           <div class="funnel-strip" id="stationFunnelStrip">
             <span>St I: <strong id="funnelSt1">0</strong></span>
             <span>St II: <strong id="funnelSt2">0</strong></span>
@@ -130,10 +127,9 @@
 
         <div class="ops-card">
           <div class="ops-head">
-            <span class="section-tag">LIVE ANNOUNCEMENT TO ALL SCREENS</span>
+            <span class="section-tag">BROADCAST NOTICE</span>
             <span class="broadcast-state" id="broadcastStatusTag">NONE ACTIVE</span>
           </div>
-          <p class="admin-muted">Push a live notice banner directly onto every active player desk and standby screen.</p>
           <div class="broadcast-controls">
             <input type="text" id="broadcastInput" class="admin-search" placeholder="e.g. 10 minutes left — wrap up Station IV!" maxlength="200">
             <button type="button" class="btn-primary" onclick="sendBroadcast(false)">Send</button>

@@ -674,7 +674,6 @@
     const tabReg = document.getElementById('tabAuthRegister');
     const tabLogin = document.getElementById('tabAuthLogin');
     const heading = document.getElementById('teamAuthHeading');
-    const intro = document.getElementById('teamAuthIntro');
     const pwLabel = document.getElementById('teamPasswordLabel');
     const pwInput = document.getElementById('teamPasswordInput');
     const membersWrap = document.getElementById('teamMembersFieldWrap');
@@ -682,13 +681,8 @@
 
     if (tabReg) tabReg.classList.toggle('active', !isLogin);
     if (tabLogin) tabLogin.classList.toggle('active', isLogin);
-    if (heading) heading.textContent = isLogin ? 'Team Login (Resume Run)' : 'Register Team to Begin';
-    if (intro) {
-      intro.textContent = isLogin
-        ? 'Sign in with your team name and password to continue.'
-        : 'Enter a team name and create a password to begin.';
-    }
-    if (pwLabel) pwLabel.textContent = isLogin ? 'TEAM PASSWORD *' : 'CREATE PASSWORD *';
+    if (heading) heading.textContent = isLogin ? 'Team / Admin Login' : 'Register Team';
+    if (pwLabel) pwLabel.textContent = isLogin ? 'PASSWORD *' : 'CREATE PASSWORD *';
     if (pwInput) {
       pwInput.placeholder = isLogin ? 'Enter your team password' : 'Minimum 4 characters';
       pwInput.value = '';
@@ -1262,17 +1256,14 @@
         const badgeEl = document.getElementById('hostStandbyBadge');
         const titleEl = document.getElementById('hostStandbyTitle');
         const bannerTitleEl = document.getElementById('hostStandbyBannerTitle');
-        const descEl = document.getElementById('hostStandbyDesc');
         if (portalLocked) {
           if (badgeEl) badgeEl.textContent = 'GAME 03 OF 03 \u00B7 STANDBY';
-          if (titleEl) titleEl.textContent = 'Awaiting Event Coordinator Activation';
+          if (titleEl) titleEl.textContent = 'Standby';
           if (bannerTitleEl) bannerTitleEl.textContent = 'GAMES 01 & 02 IN PROGRESS';
-          if (descEl) descEl.textContent = 'Vault Zero is scheduled as Game 03. Your team will unlock automatically once activated.';
         } else {
           if (badgeEl) badgeEl.textContent = 'VAULT ZERO \u00B7 STANDBY';
-          if (titleEl) titleEl.textContent = 'Waiting for Host to Start';
+          if (titleEl) titleEl.textContent = 'Waiting for Round Start';
           if (bannerTitleEl) bannerTitleEl.textContent = 'AWAITING ROUND START';
-          if (descEl) descEl.textContent = 'Your team is checked in. Stations will unlock automatically when the host starts the round.';
         }
       }
     }
@@ -1491,26 +1482,18 @@
       headerStrip.classList.add('header-escaped');
       document.getElementById('endWaitBadge').textContent = 'ALL CONTAINMENT SEALS CLEARED';
       document.getElementById('endWaitTitle').textContent = 'Vault Zero: Escape Complete';
-      document.getElementById('endWaitLead').textContent =
-        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Please wait for the host to end the round for final standings.`;
     } else if (outcome === 'FAILED') {
       headerStrip.classList.add('header-failed');
-      document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT TRIGGERED';
-      document.getElementById('endWaitTitle').textContent = 'Run Locked Out — Awaiting Standings';
-      document.getElementById('endWaitLead').textContent =
-        `${reason}. Locked at ${State.sealsCleared} / 4 seals cleared. Please wait for the host to end the round.`;
+      document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT';
+      document.getElementById('endWaitTitle').textContent = reason || 'Run Locked Out';
     } else if (outcome === 'CLOSED') {
       headerStrip.classList.add('header-surrendered');
       document.getElementById('endWaitBadge').textContent = 'ROUND CONCLUDED';
-      document.getElementById('endWaitTitle').textContent = 'Game Ended — Official Standings';
-      document.getElementById('endWaitLead').textContent =
-        'The round has concluded. Final scores and cleared seals are listed below.';
+      document.getElementById('endWaitTitle').textContent = 'Final Standings';
     } else {
       headerStrip.classList.add('header-surrendered');
-      document.getElementById('endWaitBadge').textContent = 'OPERATIVE SURRENDER';
-      document.getElementById('endWaitTitle').textContent = 'Run Ended — Awaiting Standings';
-      document.getElementById('endWaitLead').textContent =
-        `${reason}. Please wait for the host to end the round for final standings.`;
+      document.getElementById('endWaitBadge').textContent = 'SURRENDERED';
+      document.getElementById('endWaitTitle').textContent = reason || 'Run Ended';
     }
 
     document.getElementById('endStatOutcome').textContent = outcome;
@@ -1607,20 +1590,17 @@
     const ended = isEventEnded();
     const banner = document.getElementById('eventWaitBanner');
     const heading = document.getElementById('waitBannerHeading');
-    const sub = document.getElementById('waitBannerSub');
     const rankSummary = document.getElementById('myRankSummary');
 
     if (ended) {
       banner.classList.remove('waiting');
       banner.classList.add('concluded');
       heading.textContent = 'FINAL STANDINGS';
-      sub.textContent = 'The round has ended. Official positions are unlocked.';
       rankSummary.classList.add('official');
     } else {
       banner.classList.remove('concluded');
       banner.classList.add('waiting');
       heading.textContent = 'AWAITING FINAL STANDINGS';
-      sub.textContent = 'Positions remain hidden until the host ends the round.';
       rankSummary.classList.remove('official');
     }
 

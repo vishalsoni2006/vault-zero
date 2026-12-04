@@ -763,7 +763,7 @@
 
       <!-- Station Surrender Footer (Always available in every active level) -->
       <div class="station-surrender-bar" id="surrenderBar">
-        <span class="surrender-note">Unable to proceed? Surrendering locks your current score and sends your team to the waiting hall.</span>
+        <span class="surrender-note">EARLY EXIT</span>
         <div class="surrender-controls">
           <button type="button" class="surrender-btn" id="surrenderInitBtn" onclick="requestSurrenderConfirm()">Surrender Run</button>
           <div class="surrender-confirm-group" id="surrenderConfirmGroup" style="display: none;">
@@ -804,9 +804,6 @@
           <button type="button" class="auth-tab-btn active" id="tabAuthRegister" onclick="setTeamAuthMode('register')">Register New Team</button>
           <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team / Admin Login</button>
         </div>
-        <p class="login-intro" id="teamAuthIntro">
-          Enter a team name and create a password to begin.
-        </p>
         <div class="login-input-grid">
           <div>
             <label class="d-label" for="teamNameInput">TEAM NAME *</label>
@@ -841,7 +838,6 @@
           <span class="wait-beacon"></span>
           <div>
             <strong id="hostStandbyBannerTitle">AWAITING ROUND START</strong>
-            <p id="hostStandbyDesc">Your team is checked in. Stations will unlock automatically when the host starts the round.</p>
           </div>
         </div>
         <dl class="spec-list standby-specs">
@@ -869,8 +865,7 @@
         <div class="event-wait-banner waiting">
           <span class="wait-beacon"></span>
           <div>
-            <strong>PROCTORED SESSION ACTIVE</strong>
-            <p>Vault Zero can only be played in Fullscreen Mode. Exiting fullscreen freezes the console, and switching tabs allows only <strong>1 warning</strong> before automatic submission.</p>
+            <strong>FULLSCREEN REQUIRED TO PLAY</strong>
           </div>
         </div>
       </div>
@@ -889,8 +884,7 @@
       </div>
       <div class="login-body-box">
         <div class="proctor-warn-banner">
-          <strong>DO NOT SWITCH TABS OR WINDOWS AGAIN</strong>
-          <p id="proctorWarningDesc">You left the Vault Zero window. This is your only warning — switching tabs or leaving the window one more time will automatically submit and lock your game immediately.</p>
+          <strong>FINAL WARNING &middot; NEXT TAB SWITCH AUTO-SUBMITS</strong>
         </div>
       </div>
       <div class="dossier-footer">
@@ -952,10 +946,6 @@
       </div>
 
       <div class="victory-content-box">
-        <p class="victory-lead" id="endWaitLead">
-          Your team result has been recorded.
-        </p>
-
         <div class="victory-stats-grid">
           <div class="v-stat">
             <span>OUTCOME</span>
@@ -980,7 +970,6 @@
           <span class="wait-beacon" id="waitBeacon"></span>
           <div>
             <strong id="waitBannerHeading">AWAITING FINAL STANDINGS</strong>
-            <p id="waitBannerSub">Positions remain hidden until the host ends the round.</p>
           </div>
         </div>
 

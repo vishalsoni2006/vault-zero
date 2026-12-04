@@ -345,7 +345,6 @@
     const status = (AdminState.gameState && AdminState.gameState.status) || 'WAITING';
     const pill = document.getElementById('globalStatePill');
     const title = document.getElementById('controlStatusTitle');
-    const desc = document.getElementById('controlStatusDesc');
     const btnStart = document.getElementById('btnStartGame');
     const btnEndInit = document.getElementById('btnEndGameInit');
     const btnWait = document.getElementById('btnWaitMode');
@@ -355,15 +354,13 @@
       pill.classList.add('live');
       pill.textContent = 'GAME LIVE';
       title.textContent = 'Round Active';
-      desc.textContent = 'Teams are playing. Early finishers wait until you end the round.';
       btnStart.disabled = true;
       btnEndInit.disabled = false;
       btnWait.disabled = false;
     } else if (status === 'ENDED') {
       pill.classList.add('ended');
       pill.textContent = 'ROUND ENDED';
-      title.textContent = 'Round Concluded — Final Standings';
-      desc.textContent = 'Final ranks (#1, #2...) are now visible to all teams.';
+      title.textContent = 'Final Standings Unlocked';
       btnStart.disabled = false;
       btnStart.textContent = 'Re-Open Live';
       btnEndInit.disabled = true;
@@ -372,7 +369,6 @@
       pill.classList.add('waiting');
       pill.textContent = 'STANDBY';
       title.textContent = 'Standby — Ready to Start';
-      desc.textContent = 'Registered teams wait on standby until you click Start Game.';
       btnStart.disabled = false;
       btnStart.textContent = 'Start Game';
       btnEndInit.disabled = true;
