@@ -11,6 +11,10 @@
     {
       "source": "/vault-zero",
       "destination": "/detective-desk.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
     }
   ],
   "headers": [

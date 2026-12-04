@@ -820,26 +820,30 @@
     </div>
   </div>
 
-  <!-- Host Standby Gate (Shown only when external portal locks Game 3 behind Games 1 & 2) -->
+  <!-- Host Standby Gate (Shown when Admin has not started Game 03 yet) -->
   <div class="suspect-modal-overlay" id="hostStandbyOverlay" style="display: none;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
-        <span class="dossier-badge">GAME 03 OF 03 &middot; STANDBY</span>
-        <h2>Awaiting Event Coordinator Activation</h2>
+        <span class="dossier-badge" id="hostStandbyBadge">VAULT ZERO &middot; STANDBY</span>
+        <h2 id="hostStandbyTitle">Waiting for Admin to Start Game</h2>
       </div>
       <div class="login-body-box">
         <div class="event-wait-banner waiting">
           <span class="wait-beacon"></span>
           <div>
-            <strong>GAMES 01 &amp; 02 IN PROGRESS</strong>
-            <p id="hostStandbyDesc">Vault Zero is scheduled as the third game in this event. Your assigned team and roster will unlock automatically once the coordinator activates Game 03 on the master portal.</p>
+            <strong id="hostStandbyBannerTitle">AWAITING ADMIN START</strong>
+            <p id="hostStandbyDesc">Your team registration and password are saved. Stations I to IV and the round timer will unlock automatically once the Admin clicks Start Game.</p>
           </div>
         </div>
         <dl class="spec-list standby-specs">
-          <div><dt>Assigned Team</dt><dd id="standbyTeamName">Unassigned</dd></div>
-          <div><dt>Members</dt><dd id="standbyTeamMembers">Awaiting Host</dd></div>
+          <div><dt>Registered Team</dt><dd id="standbyTeamName">Unassigned</dd></div>
+          <div><dt>Members</dt><dd id="standbyTeamMembers">-</dd></div>
           <div><dt>Account Balance</dt><dd id="standbyTeamPoints">500 PTS</dd></div>
         </dl>
+      </div>
+      <div class="dossier-footer">
+        <button type="button" class="desk-action-btn" onclick="openLeaderboardModal()">View Leaderboard</button>
+        <button type="button" class="desk-action-btn primary" onclick="refreshLeaderboardFromServer()">Check Game Status</button>
       </div>
     </div>
   </div>

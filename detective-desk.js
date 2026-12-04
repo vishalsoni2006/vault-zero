@@ -82,8 +82,10 @@
     firebaseUrl: '',
     leaderboardPath: 'vaultZero/teams',
     authPath: 'vaultZero/auth',
+    gameStatePath: 'vaultZero/gameState',
     eventStatePath: 'vaultZero/eventEnded',
     storageMode: 'Firebase Synced',
+    remoteGameStatus: 'WAITING',
     eventEndedRemote: false,
     lastSubmittedEntry: null,
     cachedTeams: [],
@@ -383,6 +385,24 @@
     }
   }
 
+  function applyRemoteGameState(gameState, fallbackEnded) {
+    let nextStatus = gameState && (gameState.status === 'WAITING' || gameState.status === 'LIVE' || gameState.status === 'ENDED')
+      ? gameState.status
+      : State.remoteGameStatus;
+
+    if ((!gameState || !gameState.status) && fallbackEnded === true) {
+      nextStatus = 'ENDED';
+    }
+
+    State.remoteGameStatus = nextStatus;
+    State.eventEndedRemote = nextStatus === 'ENDED';
+    evaluateHostLock();
+
+    if (nextStatus === 'ENDED' && State.teamEntered && !State.gameEndedForTeam) {
+      finishTeamRun('CLOSED', 'Event ended by Admin');
+    }
+  }
+
   window.refreshLeaderboardFromServer = async function () {
     let remoteTeams = null;
 
@@ -393,7 +413,7 @@
           const data = await apiRes.json();
           if (data && data.mode === 'firebase-rtdb' && Array.isArray(data.teams)) {
             remoteTeams = data.teams;
-            State.eventEndedRemote = Boolean(data.eventEnded);
+            applyRemoteGameState(data.gameState, Boolean(data.eventEnded));
             State.storageMode = 'Firebase Synced';
           }
         }
@@ -401,19 +421,19 @@
 
       if (!remoteTeams && State.firebaseUrl) {
         try {
-          const [tRes, eRes] = await Promise.all([
+          const [tRes, gRes, eRes] = await Promise.all([
             fetch(`${State.firebaseUrl}/${State.leaderboardPath}.json`),
+            fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`),
             fetch(`${State.firebaseUrl}/${State.eventStatePath}.json`)
           ]);
           if (tRes.ok) {
             const obj = await tRes.json();
             remoteTeams = obj && typeof obj === 'object'
-              ? Object.values(obj).filter((v) => v && v.teamId)
+              ? Object.values(obj).filter((v) => v && v.teamId && v.teamName)
               : [];
-            if (eRes.ok) {
-              const eVal = await eRes.json();
-              State.eventEndedRemote = eVal === true || eVal === 'true';
-            }
+            const gsVal = gRes.ok ? await gRes.json() : null;
+            const eVal = eRes.ok ? await eRes.json() : false;
+            applyRemoteGameState(gsVal, eVal === true || eVal === 'true');
             State.storageMode = 'Firebase Direct';
           }
         } catch (_) {}
@@ -433,12 +453,18 @@
 
   function scheduleJitteredPoll() {
     clearTimeout(State.pollTimeout);
+    const standbyOpen = document.getElementById('hostStandbyOverlay').style.display === 'flex';
     const lbOpen = document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex';
     const waitOpen = document.getElementById('endGameWaitOverlay').style.display === 'flex';
-    if (!lbOpen && !waitOpen) return;
+    const activePlay = State.teamEntered && !State.gameEndedForTeam && !State.hostLocked;
 
-    // 12s - 18s randomized jitter avoids 500-client thundering-herd spikes
-    const delayMs = 12000 + Math.floor(Math.random() * 6000);
+    if (!standbyOpen && !lbOpen && !waitOpen && !activePlay) return;
+
+    // Standby polls faster (5-8s) so Start unlocks swiftly; active play/wait polls gently (12-20s)
+    const delayMs = standbyOpen
+      ? (5000 + Math.floor(Math.random() * 3000))
+      : ((lbOpen || waitOpen) ? (12000 + Math.floor(Math.random() * 6000)) : (18000 + Math.floor(Math.random() * 7000)));
+
     State.pollTimeout = setTimeout(async () => {
       await window.refreshLeaderboardFromServer();
       scheduleJitteredPoll();
@@ -708,7 +734,11 @@
     if (clockEl) clockEl.textContent = formatDuration(State.elapsedSeconds);
   }
 
-  function activateAuthenticatedTeam(teamData) {
+  function activateAuthenticatedTeam(teamData, gameState) {
+    if (gameState) {
+      applyRemoteGameState(gameState, gameState.status === 'ENDED');
+    }
+
     State.teamId = sanitizeTeamId(teamData.teamId || makeCanonicalTeamId(teamData.teamName));
     State.teamName = String(teamData.teamName || '').trim();
     State.teamMembers = String(teamData.members || '').trim();
@@ -733,19 +763,27 @@
     if (entryOverlay) entryOverlay.style.display = 'none';
 
     const savedStatus = teamData.status || 'ACTIVE';
-    if (savedStatus === 'ESCAPED' || savedStatus === 'FAILED' || savedStatus === 'SURRENDERED') {
+    if (
+      savedStatus === 'ESCAPED' ||
+      savedStatus === 'FAILED' ||
+      savedStatus === 'SURRENDERED' ||
+      savedStatus === 'CLOSED' ||
+      State.remoteGameStatus === 'ENDED'
+    ) {
       State.gameEndedForTeam = true;
       clearInterval(State.timerInterval);
       clearInterval(State.fuseTimerInterval);
-      showWaitingHallOverlay(savedStatus, teamData.reason || 'Run ended');
+      showWaitingHallOverlay(
+        savedStatus === 'ACTIVE' ? 'CLOSED' : savedStatus,
+        teamData.reason || 'Event ended by Admin'
+      );
       return;
     }
 
     window.switchDeskLevel(State.maxUnlockedLevel);
-    if (!State.hostLocked && !State.gameEndedForTeam) {
-      startEscapeClock();
-      window.refreshLeaderboardFromServer();
-    }
+    evaluateHostLock();
+    scheduleJitteredPoll();
+    window.refreshLeaderboardFromServer();
   }
 
   async function directFirebaseAuth(action, teamName, password, members) {
@@ -910,7 +948,7 @@
         return;
       }
 
-      activateAuthenticatedTeam(result.payload);
+      activateAuthenticatedTeam(result.payload, result.gameState);
     } catch (err) {
       setInlineMessage('teamEntryFeedback', err.message || 'Network error verifying Firebase credentials.', 'err');
     } finally {
@@ -959,7 +997,7 @@
       params = new URLSearchParams(window.location.search);
     } catch (_) {}
 
-    let shouldLock = false;
+    let portalLocked = false;
     const paramLocked = params ? params.get('locked') : null;
     const paramActiveGame = params ? params.get('activeGame') : null;
     let storedGame = null;
@@ -967,18 +1005,43 @@
       storedGame = localStorage.getItem(ACTIVE_GAME_KEY);
     } catch (_) {}
 
-    if (paramLocked === 'true') shouldLock = true;
-    else if (paramActiveGame === '1' || paramActiveGame === '2') shouldLock = true;
-    else if (!paramActiveGame && (storedGame === '1' || storedGame === '2')) shouldLock = true;
+    if (paramLocked === 'true') portalLocked = true;
+    else if (paramActiveGame === '1' || paramActiveGame === '2') portalLocked = true;
+    else if (!paramActiveGame && (storedGame === '1' || storedGame === '2')) portalLocked = true;
 
+    const awaitingAdminStart = State.remoteGameStatus === 'WAITING';
+    const shouldLock = portalLocked || awaitingAdminStart;
     State.hostLocked = shouldLock;
+
     const overlay = document.getElementById('hostStandbyOverlay');
     if (overlay) {
-      overlay.style.display = shouldLock ? 'flex' : 'none';
+      const showStandby = shouldLock && State.teamEntered && !State.gameEndedForTeam;
+      overlay.style.display = showStandby ? 'flex' : 'none';
+      if (showStandby) {
+        const badgeEl = document.getElementById('hostStandbyBadge');
+        const titleEl = document.getElementById('hostStandbyTitle');
+        const bannerTitleEl = document.getElementById('hostStandbyBannerTitle');
+        const descEl = document.getElementById('hostStandbyDesc');
+        if (portalLocked) {
+          if (badgeEl) badgeEl.textContent = 'GAME 03 OF 03 \u00B7 STANDBY';
+          if (titleEl) titleEl.textContent = 'Awaiting Event Coordinator Activation';
+          if (bannerTitleEl) bannerTitleEl.textContent = 'GAMES 01 & 02 IN PROGRESS';
+          if (descEl) descEl.textContent = 'Vault Zero is scheduled as Game 03. Your team will unlock automatically once activated.';
+        } else {
+          if (badgeEl) badgeEl.textContent = 'VAULT ZERO \u00B7 STANDBY';
+          if (titleEl) titleEl.textContent = 'Waiting for Admin to Start Game';
+          if (bannerTitleEl) bannerTitleEl.textContent = 'AWAITING ADMIN START';
+          if (descEl) descEl.textContent = 'Your team registration and password are saved. Stations I to IV and the round timer will unlock automatically once the Admin clicks Start Game.';
+        }
+      }
     }
-    if (!shouldLock && State.teamEntered && !State.timerInterval && !State.gameEndedForTeam) {
+
+    if (shouldLock) {
+      clearInterval(State.timerInterval);
+      State.timerInterval = null;
+    } else if (State.teamEntered && !State.timerInterval && !State.gameEndedForTeam) {
       startEscapeClock();
-      upsertTeamRecord('ACTIVE', 'Game 03 initialized', true);
+      upsertTeamRecord('ACTIVE', 'Game started — Station I active', true);
     }
   }
 
@@ -1177,19 +1240,25 @@
       document.getElementById('endWaitBadge').textContent = 'ALL CONTAINMENT SEALS CLEARED';
       document.getElementById('endWaitTitle').textContent = 'Vault Zero: Escape Complete';
       document.getElementById('endWaitLead').textContent =
-        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Your team score and escape time are locked in Firebase.`;
+        `Conduit 04 (Blue) severed with ${State.fuseCountdown}s remaining. Your score is locked in Firebase — wait for the Admin to end the game for final standings.`;
     } else if (outcome === 'FAILED') {
       headerStrip.classList.add('header-failed');
       document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT TRIGGERED';
-      document.getElementById('endWaitTitle').textContent = 'Run Locked Out — Waiting for Standings';
+      document.getElementById('endWaitTitle').textContent = 'Run Locked Out — Waiting for Admin End';
       document.getElementById('endWaitLead').textContent =
-        `${reason}. Your run is locked at ${State.sealsCleared} / 4 seals cleared.`;
+        `${reason}. Your run is locked at ${State.sealsCleared} / 4 seals cleared. Wait for the Admin to end the game for final standings.`;
+    } else if (outcome === 'CLOSED') {
+      headerStrip.classList.add('header-surrendered');
+      document.getElementById('endWaitBadge').textContent = 'ROUND ENDED BY ADMIN';
+      document.getElementById('endWaitTitle').textContent = 'Game Ended — Official Standings';
+      document.getElementById('endWaitLead').textContent =
+        `The Admin has concluded Vault Zero for all teams. Your earned points and cleared seals are recorded below.`;
     } else {
       headerStrip.classList.add('header-surrendered');
       document.getElementById('endWaitBadge').textContent = 'OPERATIVE SURRENDER';
-      document.getElementById('endWaitTitle').textContent = 'Run Ended — Waiting for Standings';
+      document.getElementById('endWaitTitle').textContent = 'Run Ended — Waiting for Admin End';
       document.getElementById('endWaitLead').textContent =
-        `${reason}. Your remaining account points and cleared seals are saved.`;
+        `${reason}. Your remaining account points and cleared seals are saved. Wait for the Admin to end the game for final standings.`;
     }
 
     document.getElementById('endStatOutcome').textContent = outcome;
@@ -1334,7 +1403,9 @@
 
     const pill = document.getElementById('lbEventStatePill');
     if (pill) {
-      pill.textContent = res.ended ? 'EVENT CONCLUDED' : 'EVENT LIVE';
+      pill.textContent = res.ended
+        ? 'EVENT CONCLUDED'
+        : (State.remoteGameStatus === 'WAITING' ? 'STANDBY (AWAITING START)' : 'EVENT LIVE');
       pill.classList.toggle('official', res.ended);
     }
 
@@ -1358,9 +1429,7 @@
       return;
     }
     document.getElementById('liveLeaderboardModalOverlay').style.display = 'none';
-    if (document.getElementById('endGameWaitOverlay').style.display !== 'flex') {
-      clearTimeout(State.pollTimeout);
-    }
+    scheduleJitteredPoll();
   };
 
   window.onLbFilterChange = function () {

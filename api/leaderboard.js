@@ -1,109 +1,32 @@
 /**
  * Vercel Serverless Endpoint: /api/leaderboard
- * Handles Team Registration (password creation), Team Login (refresh resume),
- * per-team progress updates to Firebase RTDB, and Edge-cached leaderboard reads.
+ * Handles Team Registration, Team Login (refresh resume), per-team progress writes
+ * gated by global gameState (WAITING / LIVE / ENDED), and Edge-cached leaderboard reads.
  */
 
-const crypto = require('crypto');
+const {
+  crypto,
+  getFirebaseBaseUrl,
+  withAuth,
+  makeCanonicalTeamId,
+  sanitizeId,
+  sha256Hex,
+  timingSafeHexEqual,
+  normalizeGameState,
+  buildTeamPayload,
+  sortRecords
+} = require('../lib/vault-db');
 
-const DEFAULT_FIREBASE_URL = 'https://vault0-6bc43-default-rtdb.firebaseio.com';
-const VALID_STATUSES = new Set(['ACTIVE', 'ESCAPED', 'FAILED', 'SURRENDERED']);
+const TERMINAL_STATUSES = new Set(['ESCAPED', 'FAILED', 'SURRENDERED', 'CLOSED']);
 
-function getFirebaseBaseUrl() {
-  const raw = (process.env.FIREBASE_DATABASE_URL || DEFAULT_FIREBASE_URL).trim();
-  if (!raw) return '';
-  return raw.replace(/\/+$/, '');
-}
-
-function withAuth(url) {
-  const secret = (process.env.FIREBASE_DB_AUTH || '').trim();
-  if (!secret) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}auth=${encodeURIComponent(secret)}`;
-}
-
-function normalizeTeamNameKey(name) {
-  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function fnv1aHex(str) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    hash ^= str.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0').slice(0, 6);
-}
-
-function makeCanonicalTeamId(teamName) {
-  const normalized = normalizeTeamNameKey(teamName);
-  const slug = normalized.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'team';
-  return `team_${slug}_${fnv1aHex(normalized)}`;
-}
-
-function sanitizeId(raw) {
-  return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
-}
-
-function clampInt(val, min, max, fallback) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.min(max, Math.round(n)));
-}
-
-function sha256Hex(str) {
-  return crypto.createHash('sha256').update(String(str)).digest('hex');
-}
-
-function timingSafeHexEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
-}
-
-function normalizePurchasedHints(val) {
-  if (!Array.isArray(val)) return [];
-  const allowed = new Set(['1_1', '1_2', '2_1', '2_2', '3_1', '3_2', '4_1', '4_2']);
-  return val.filter((item) => typeof item === 'string' && allowed.has(item));
-}
-
-function buildTeamPayload(body, existing = {}) {
-  const teamId = sanitizeId(body.teamId || existing.teamId);
-  const teamName = String(body.teamName || existing.teamName || '').trim().slice(0, 40);
-  const status = VALID_STATUSES.has(body.status) ? body.status : (existing.status || 'ACTIVE');
-
-  return {
-    teamId,
-    teamName,
-    members: String(body.members ?? existing.members ?? '').trim().slice(0, 120),
-    teamCode: String(body.teamCode || existing.teamCode || 'TEAM').trim().slice(0, 16),
-    gameNumber: 3,
-    gameName: 'Vault Zero',
-    status,
-    reason: String(body.reason ?? existing.reason ?? '').trim().slice(0, 140),
-    sealsCleared: clampInt(body.sealsCleared ?? existing.sealsCleared, 0, 4, 0),
-    points: clampInt(body.points ?? existing.points, 0, 5000, 500),
-    hintsUsed: clampInt(body.hintsUsed ?? existing.hintsUsed, 0, 20, 0),
-    elapsedSeconds: clampInt(body.elapsedSeconds ?? existing.elapsedSeconds, 0, 86400, 0),
-    maxUnlockedLevel: clampInt(body.maxUnlockedLevel ?? existing.maxUnlockedLevel, 1, 4, 1),
-    purchasedHints: normalizePurchasedHints(body.purchasedHints ?? existing.purchasedHints),
-    attemptsLeft: clampInt(body.attemptsLeft ?? existing.attemptsLeft, 0, 6, 6),
-    riddleAttemptsLeft: clampInt(body.riddleAttemptsLeft ?? existing.riddleAttemptsLeft, 0, 4, 4),
-    weighsRemaining: clampInt(body.weighsRemaining ?? existing.weighsRemaining, 0, 2, 2),
-    cellDeclareAttemptsLeft: clampInt(body.cellDeclareAttemptsLeft ?? existing.cellDeclareAttemptsLeft, 0, 2, 2),
-    fuseLatchAttemptsLeft: clampInt(body.fuseLatchAttemptsLeft ?? existing.fuseLatchAttemptsLeft, 0, 3, 3),
-    fuseBoxOpen: Boolean(body.fuseBoxOpen ?? existing.fuseBoxOpen ?? false),
-    fuseCountdown: clampInt(body.fuseCountdown ?? existing.fuseCountdown, 0, 60, 60),
-    wireCutAttemptsLeft: clampInt(body.wireCutAttemptsLeft ?? existing.wireCutAttemptsLeft, 0, 2, 2),
-    updatedAt: Date.now()
-  };
-}
-
-function sortRecords(list) {
-  return list.sort((a, b) => {
-    if ((b.sealsCleared || 0) !== (a.sealsCleared || 0)) return (b.sealsCleared || 0) - (a.sealsCleared || 0);
-    if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
-    return (a.elapsedSeconds || 0) - (b.elapsedSeconds || 0);
-  });
+async function fetchGameState(baseUrl) {
+  const [gsRes, evRes] = await Promise.all([
+    fetch(withAuth(`${baseUrl}/vaultZero/gameState.json`)),
+    fetch(withAuth(`${baseUrl}/vaultZero/eventEnded.json`))
+  ]);
+  const gsRaw = gsRes.ok ? await gsRes.json() : null;
+  const evRaw = evRes.ok ? await evRes.json() : false;
+  return normalizeGameState(gsRaw, evRaw);
 }
 
 module.exports = async function handler(req, res) {
@@ -114,22 +37,27 @@ module.exports = async function handler(req, res) {
       ok: false,
       mode: 'unconfigured',
       teams: [],
+      gameState: { status: 'WAITING', startedAt: null, endedAt: null, updatedAt: 0 },
       eventEnded: false
     });
   }
 
   if (req.method === 'GET') {
     try {
-      const teamsUrl = withAuth(`${baseUrl}/vaultZero/teams.json`);
-      const eventUrl = withAuth(`${baseUrl}/vaultZero/eventEnded.json`);
+      const [teamsRes, gsRes, eventRes] = await Promise.all([
+        fetch(withAuth(`${baseUrl}/vaultZero/teams.json`)),
+        fetch(withAuth(`${baseUrl}/vaultZero/gameState.json`)),
+        fetch(withAuth(`${baseUrl}/vaultZero/eventEnded.json`))
+      ]);
 
-      const [teamsRes, eventRes] = await Promise.all([fetch(teamsUrl), fetch(eventUrl)]);
       if (!teamsRes.ok) {
         throw new Error(`Firebase read failed (${teamsRes.status})`);
       }
 
       const teamsObj = await teamsRes.json();
+      const gsRaw = gsRes.ok ? await gsRes.json() : null;
       const eventEndedVal = eventRes.ok ? await eventRes.json() : false;
+      const gameState = normalizeGameState(gsRaw, eventEndedVal);
 
       const list = teamsObj && typeof teamsObj === 'object'
         ? Object.values(teamsObj).filter((item) => item && typeof item === 'object' && item.teamId && item.teamName)
@@ -139,7 +67,8 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         mode: 'firebase-rtdb',
-        eventEnded: eventEndedVal === true || eventEndedVal === 'true',
+        gameState,
+        eventEnded: gameState.status === 'ENDED',
         teams: sortRecords(list)
       });
     } catch (err) {
@@ -166,6 +95,14 @@ module.exports = async function handler(req, res) {
         }
         if (password.length < 4 || password.length > 64) {
           return res.status(400).json({ ok: false, error: 'Password must be 4 to 64 characters.' });
+        }
+
+        const gameState = await fetchGameState(baseUrl);
+        if (gameState.status === 'ENDED') {
+          return res.status(403).json({
+            ok: false,
+            error: 'This round has already been ended by the Admin.'
+          });
         }
 
         const teamId = makeCanonicalTeamId(teamName);
@@ -212,7 +149,7 @@ module.exports = async function handler(req, res) {
           members: body.members || '',
           teamCode: body.teamCode || 'TEAM',
           status: 'ACTIVE',
-          reason: 'Registered & entered Station I',
+          reason: gameState.status === 'LIVE' ? 'Registered & entered Station I' : 'Registered — Waiting for Host Start',
           points: body.points ?? 500,
           sealsCleared: 0,
           hintsUsed: 0,
@@ -231,7 +168,7 @@ module.exports = async function handler(req, res) {
           throw new Error(`Firebase team write failed (${putTeamRes.status})`);
         }
 
-        return res.status(200).json({ ok: true, mode: 'firebase-rtdb', payload: initialTeam });
+        return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload: initialTeam });
       }
 
       if (action === 'login') {
@@ -242,10 +179,12 @@ module.exports = async function handler(req, res) {
         }
 
         const teamId = makeCanonicalTeamId(teamName);
-        const authUrl = withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`);
-        const teamUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
+        const [authRes, teamRes, gameState] = await Promise.all([
+          fetch(withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`)),
+          fetch(withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`)),
+          fetchGameState(baseUrl)
+        ]);
 
-        const [authRes, teamRes] = await Promise.all([fetch(authUrl), fetch(teamUrl)]);
         if (!authRes.ok) {
           throw new Error(`Firebase auth read failed (${authRes.status})`);
         }
@@ -273,24 +212,40 @@ module.exports = async function handler(req, res) {
           points: 500
         });
 
-        return res.status(200).json({ ok: true, mode: 'firebase-rtdb', payload });
+        return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload });
       }
 
-      // Default: 'upsert' team progress only if team is registered in /vaultZero/auth
+      // Progress upsert
       const teamName = String(body.teamName || '').trim().slice(0, 40);
       const teamId = sanitizeId(body.teamId || makeCanonicalTeamId(teamName));
       if (!teamId || teamName.length < 2) {
         return res.status(400).json({ ok: false, error: 'Invalid teamId or teamName' });
       }
 
-      const authCheckUrl = withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`);
-      const authCheckRes = await fetch(authCheckUrl);
-      const authExists = authCheckRes.ok ? await authCheckRes.json() : null;
+      const [authRes, teamRes, gameState] = await Promise.all([
+        fetch(withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`)),
+        fetch(withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`)),
+        fetchGameState(baseUrl)
+      ]);
+
+      const authExists = authRes.ok ? await authRes.json() : null;
       if (!authExists) {
         return res.status(403).json({ ok: false, error: 'Only registered teams can record progress.' });
       }
 
-      const payload = buildTeamPayload({ ...body, teamId, teamName });
+      const existingTeam = teamRes.ok ? await teamRes.json() : null;
+      if (gameState.status === 'WAITING') {
+        return res.status(403).json({ ok: false, error: 'Game has not been started by Admin yet.' });
+      }
+      if (gameState.status === 'ENDED') {
+        if (existingTeam && TERMINAL_STATUSES.has(existingTeam.status)) {
+          return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload: existingTeam });
+        }
+        body.status = 'CLOSED';
+        body.reason = body.reason || 'Event ended by Admin';
+      }
+
+      const payload = buildTeamPayload({ ...body, teamId, teamName }, existingTeam || {});
       const targetUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
       const fbRes = await fetch(targetUrl, {
         method: 'PUT',
@@ -302,7 +257,7 @@ module.exports = async function handler(req, res) {
         throw new Error(`Firebase write failed (${fbRes.status})`);
       }
 
-      return res.status(200).json({ ok: true, mode: 'firebase-rtdb', payload });
+      return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload });
     } catch (err) {
       return res.status(502).json({
         ok: false,

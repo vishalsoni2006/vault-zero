@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vault Zero — Admin Command Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- Admin Login Gate -->
+  <div class="admin-login-screen" id="adminLoginGate">
+    <div class="admin-login-card">
+      <div class="admin-card-head">
+        <span class="admin-badge">VAULT ZERO &middot; HOST CONTROL</span>
+        <h1>Admin Portal Sign-In</h1>
+      </div>
+      <div class="admin-card-body">
+        <p class="admin-muted">Sign in with your database-stored Admin credentials to control Game Start, End Game for All, and live 500-team standings.</p>
+        <div class="field-group">
+          <label for="adminUsernameInput">ADMIN USERNAME</label>
+          <input type="text" id="adminUsernameInput" placeholder="Enter admin username" autocomplete="username">
+        </div>
+        <div class="field-group">
+          <label for="adminPasswordInput">ADMIN PASSWORD</label>
+          <input type="password" id="adminPasswordInput" placeholder="Enter admin password" autocomplete="current-password">
+        </div>
+        <div class="inline-feedback" id="adminLoginFeedback"></div>
+        <button type="button" class="btn-primary full-btn" id="adminLoginBtn" onclick="adminLogin()">Authenticate &amp; Open Console</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Command Dashboard -->
+  <div class="admin-shell" id="adminDashboard" style="display: none;">
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <span class="admin-badge">GAME 03 &middot; ADMIN COMMAND</span>
+        <h2>Vault Zero Master Portal</h2>
+      </div>
+      <div class="topbar-right">
+        <span class="state-pill waiting" id="globalStatePill">STANDBY</span>
+        <span class="admin-user-tag" id="adminUserBadge">ADMIN</span>
+        <button type="button" class="btn-ghost" onclick="openPasswordModal()">Password</button>
+        <button type="button" class="btn-ghost" onclick="adminLogout()">Logout</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <!-- Global Lifecycle Control Card -->
+      <section class="control-deck">
+        <div class="control-info">
+          <span class="section-tag">GLOBAL ROUND CONTROL</span>
+          <h3 id="controlStatusTitle">Standby Mode — Waiting for Admin to Click Start</h3>
+          <p id="controlStatusDesc">Registered teams are held at the Standby Gate with clocks paused at 00:00 until you start the round.</p>
+          <div class="inline-feedback" id="adminActionFeedback"></div>
+        </div>
+
+        <div class="control-actions">
+          <button type="button" class="btn-start" id="btnStartGame" onclick="triggerGameAction('start')">Start Game</button>
+
+          <div class="confirm-group" id="endGameGroup">
+            <button type="button" class="btn-end" id="btnEndGameInit" onclick="requestEndConfirm()">End Game for All</button>
+            <div class="confirm-pair" id="endGameConfirmPair" style="display: none;">
+              <button type="button" class="btn-danger" onclick="triggerGameAction('end')">Confirm End &amp; Reveal Ranks</button>
+              <button type="button" class="btn-ghost" onclick="cancelConfirms()">Cancel</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn-ghost" id="btnWaitMode" onclick="triggerGameAction('wait')">Return to Standby</button>
+
+          <div class="confirm-group" id="resetGameGroup">
+            <button type="button" class="btn-ghost danger-text" id="btnResetInit" onclick="requestResetConfirm()">Reset Event</button>
+            <div class="confirm-pair" id="resetConfirmPair" style="display: none;">
+              <button type="button" class="btn-danger" onclick="triggerGameAction('reset')">Confirm Wipe All Teams</button>
+              <button type="button" class="btn-ghost" onclick="cancelConfirms()">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Telemetry Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span>REGISTERED TEAMS</span>
+          <strong id="kpiTotalTeams">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>CURRENTLY PLAYING</span>
+          <strong id="kpiActiveTeams">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>ESCAPED</span>
+          <strong id="kpiEscapedTeams">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>FAILED / SURRENDERED / CLOSED</span>
+          <strong id="kpiEndedTeams">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>ROUND CLOCK</span>
+          <strong id="kpiRoundClock">00:00</strong>
+        </div>
+      </section>
+
+      <!-- Live 500-Team Standings Table -->
+      <section class="standings-card">
+        <div class="standings-head">
+          <div>
+            <span class="section-tag">LIVE FIREBASE TELEMETRY</span>
+            <h3>Team Standings <span id="adminTotalTag">(0 TEAMS)</span></h3>
+          </div>
+          <div class="standings-tools">
+            <input type="text" id="adminSearchInput" class="admin-search" placeholder="Search team or member..." oninput="onAdminFilterChange()">
+            <select id="adminStatusFilter" class="admin-select" onchange="onAdminFilterChange()">
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="ESCAPED">ESCAPED</option>
+              <option value="FAILED">FAILED</option>
+              <option value="SURRENDERED">SURRENDERED</option>
+              <option value="CLOSED">CLOSED</option>
+            </select>
+            <button type="button" class="btn-ghost" onclick="refreshAdminData()">Refresh</button>
+            <button type="button" class="btn-ghost" onclick="exportStandingsCsv()">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Team Name</th>
+                <th>Members</th>
+                <th>Status</th>
+                <th>Seals</th>
+                <th>Points</th>
+                <th>Hints</th>
+                <th>Time</th>
+                <th>Manage</th>
+              </tr>
+            </thead>
+            <tbody id="adminTeamsBody">
+              <tr><td colspan="9">No registered teams yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <button type="button" class="btn-ghost" id="adminPrevBtn" onclick="changeAdminPage(-1)">Prev 50</button>
+          <span id="adminPageInfo">Page 1 of 1</span>
+          <button type="button" class="btn-ghost" id="adminNextBtn" onclick="changeAdminPage(1)">Next 50</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Change Admin Password Modal -->
+  <div class="admin-modal-overlay" id="changePwModal" style="display: none;" onclick="closePasswordModal(event)">
+    <div class="admin-login-card modal-compact" onclick="event.stopPropagation()">
+      <div class="admin-card-head">
+        <span class="admin-badge">SECURITY</span>
+        <h2>Update Admin Password</h2>
+      </div>
+      <div class="admin-card-body">
+        <div class="field-group">
+          <label for="curAdminPwInput">CURRENT PASSWORD</label>
+          <input type="password" id="curAdminPwInput" placeholder="Current password">
+        </div>
+        <div class="field-group">
+          <label for="newAdminPwInput">NEW PASSWORD (MIN 6 CHARS)</label>
+          <input type="password" id="newAdminPwInput" placeholder="New password">
+        </div>
+        <div class="inline-feedback" id="changePwFeedback"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" onclick="submitPasswordChange()">Save Password</button>
+          <button type="button" class="btn-ghost" onclick="closePasswordModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
