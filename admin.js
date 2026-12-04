@@ -288,6 +288,15 @@
     }
   };
 
+  window.openPlayerView = function () {
+    const path = (window.location && window.location.pathname) ? window.location.pathname : '';
+    const proto = (window.location && window.location.protocol) ? window.location.protocol : '';
+    const target = (proto === 'file:' || path.endsWith('.html'))
+      ? 'detective-desk.html?preview=admin'
+      : '/?preview=admin';
+    window.location.href = target;
+  };
+
   window.adminLogout = function (redirectToLogin = false) {
     AdminState.token = '';
     AdminState.username = '';

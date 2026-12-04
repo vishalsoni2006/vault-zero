@@ -76,6 +76,7 @@
     returnUrl: '',
     hostLocked: false,
     teamEntered: false,
+    isAdminPreview: false,
     authMode: 'register',
     authSubmitting: false,
 
@@ -262,7 +263,7 @@
   }
 
   async function pushTeamToFirebase(entry, retryCount = 0) {
-    if (!State.teamEntered || !entry || !entry.teamName) return;
+    if (State.isAdminPreview || !State.teamEntered || !entry || !entry.teamName) return;
     if (typeof fetch !== 'function') return;
 
     // 1. Prefer Vercel serverless /api/leaderboard (scales cleanly via Edge + Firebase RTDB)
@@ -306,7 +307,7 @@
   }
 
   function upsertTeamRecord(statusLabel, reason, immediate = false) {
-    if (!State.teamEntered) return;
+    if (State.isAdminPreview || !State.teamEntered) return;
     const entry = buildCurrentEntry(statusLabel, reason);
     State.lastSubmittedEntry = entry;
     State.cachedTeams = mergeTeamList(State.cachedTeams);
@@ -357,6 +358,7 @@
     const fsGate = document.getElementById('fullscreenGateOverlay');
     const warnGate = document.getElementById('proctorWarningOverlay');
     const needsFullscreen = Boolean(
+      !State.isAdminPreview &&
       State.teamEntered &&
       !State.gameEndedForTeam &&
       !State.hostLocked &&
@@ -367,7 +369,7 @@
 
     if (fsGate) fsGate.style.display = needsFullscreen ? 'flex' : 'none';
     if (warnGate) {
-      const showWarn = Boolean(State.teamEntered && !State.gameEndedForTeam && !State.hostLocked && State.proctorAckPending);
+      const showWarn = Boolean(!State.isAdminPreview && State.teamEntered && !State.gameEndedForTeam && !State.hostLocked && State.proctorAckPending);
       warnGate.style.display = showWarn ? 'flex' : 'none';
     }
   }
@@ -384,7 +386,7 @@
   };
 
   function handleTabSwitchViolation() {
-    if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked || !State.proctorStrict) return;
+    if (State.isAdminPreview || !State.teamEntered || State.gameEndedForTeam || State.hostLocked || !State.proctorStrict) return;
     const now = Date.now();
     if (now - State.fullscreenTransitionAt < 1200) return;
     if (now - State.lastTabEventAt < 1500) return;
@@ -412,7 +414,7 @@
       nextStatus = 'ENDED';
     }
 
-    if (gameState && typeof gameState.proctorStrict === 'boolean') {
+    if (!State.isAdminPreview && gameState && typeof gameState.proctorStrict === 'boolean') {
       State.proctorStrict = gameState.proctorStrict;
     }
     if (gameState && typeof gameState.announcement === 'string') {
@@ -434,7 +436,7 @@
     evaluateHostLock();
     syncProctorOverlays();
 
-    if (nextStatus === 'ENDED' && State.teamEntered && !State.gameEndedForTeam) {
+    if (nextStatus === 'ENDED' && State.teamEntered && !State.gameEndedForTeam && !State.isAdminPreview) {
       finishTeamRun('CLOSED', 'Event ended by Admin');
     }
   }
@@ -680,7 +682,7 @@
 
     if (tabReg) tabReg.classList.toggle('active', !isLogin);
     if (tabLogin) tabLogin.classList.toggle('active', isLogin);
-    if (heading) heading.textContent = isLogin ? 'Team / Admin Login' : 'Register Team';
+    if (heading) heading.textContent = isLogin ? 'Team Login' : 'Register Team';
     if (pwLabel) pwLabel.textContent = isLogin ? 'PASSWORD *' : 'CREATE PASSWORD *';
     if (pwInput) {
       pwInput.placeholder = isLogin ? 'Enter your team password' : 'Minimum 4 characters';
@@ -1222,6 +1224,13 @@
   window.registerTeamAndStart = window.submitTeamAuth;
 
   window.playerLogout = function () {
+    if (State.isAdminPreview) {
+      const path = (window.location && window.location.pathname) ? window.location.pathname : '';
+      const proto = (window.location && window.location.protocol) ? window.location.protocol : '';
+      window.location.href = (proto === 'file:' || path.endsWith('.html')) ? 'admin.html' : '/admin';
+      return;
+    }
+
     if (State.teamEntered && !State.gameEndedForTeam && !State.hostLocked) {
       upsertTeamRecord('ACTIVE', 'Signed out (paused)', true);
     }
@@ -1260,7 +1269,7 @@
     if (nameIn) nameIn.value = '';
     if (pwIn) pwIn.value = '';
     window.setTeamAuthMode('login');
-    setInlineMessage('teamEntryFeedback', 'Signed out. Enter Team or Admin credentials to continue.', '');
+    setInlineMessage('teamEntryFeedback', 'Signed out.', '');
 
     const entryOverlay = document.getElementById('teamEntryOverlay');
     if (entryOverlay) entryOverlay.style.display = 'flex';
@@ -1325,8 +1334,8 @@
     else if (paramActiveGame === '1' || paramActiveGame === '2') portalLocked = true;
     else if (!paramActiveGame && (storedGame === '1' || storedGame === '2')) portalLocked = true;
 
-    const awaitingAdminStart = State.remoteGameStatus === 'WAITING';
-    const shouldLock = portalLocked || awaitingAdminStart;
+    const awaitingAdminStart = !State.isAdminPreview && State.remoteGameStatus === 'WAITING';
+    const shouldLock = !State.isAdminPreview && (portalLocked || awaitingAdminStart);
     State.hostLocked = shouldLock;
 
     const overlay = document.getElementById('hostStandbyOverlay');
@@ -1418,7 +1427,33 @@
     } catch (_) {}
 
     State.cachedTeams = [];
-    evaluateHostLock();
+
+    // 5. Host Player-View Preview (only allowed with an active Admin session token)
+    let enteredPreview = false;
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const savedAdm = JSON.parse(sessionStorage.getItem('p0_vault_zero_admin_token') || 'null');
+      if (p.get('preview') === 'admin' && savedAdm && savedAdm.token) {
+        enteredPreview = true;
+        State.isAdminPreview = true;
+        State.teamEntered = true;
+        State.teamName = 'PREVIEW MODE';
+        State.hostLocked = false;
+        State.proctorStrict = false;
+        for (let i = 1; i <= 4; i++) unlockStationTab(i);
+        const entryOverlay = document.getElementById('teamEntryOverlay');
+        if (entryOverlay) entryOverlay.style.display = 'none';
+        const badge = document.getElementById('headerTeamBadge');
+        if (badge) badge.textContent = 'VAULT ZERO \u00B7 PREVIEW MODE';
+        const logoutBtn = document.getElementById('playerLogoutBtn');
+        if (logoutBtn) logoutBtn.textContent = 'Back to Console';
+        startEscapeClock();
+      }
+    } catch (_) {}
+
+    if (!enteredPreview) {
+      evaluateHostLock();
+    }
     window.refreshLeaderboardFromServer();
   }
 
