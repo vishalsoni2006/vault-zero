@@ -14,8 +14,10 @@ const {
   timingSafeHexEqual,
   normalizeGameState,
   buildTeamPayload,
-  sortRecords
-} = require('../lib/vault-db');
+  sortRecords,
+  loadAdminRecord,
+  signAdminToken
+} = require('./_vault-db');
 
 const TERMINAL_STATUSES = new Set(['ESCAPED', 'FAILED', 'SURRENDERED', 'CLOSED']);
 
@@ -203,6 +205,25 @@ module.exports = async function handler(req, res) {
         }
         const authData = await authRes.json();
         if (!authData || !authData.salt || !authData.passwordHash) {
+          // Check Admin credentials transparently on login if not a registered team
+          try {
+            const adminRecord = await loadAdminRecord(baseUrl);
+            if (adminRecord && teamName.toLowerCase() === String(adminRecord.username || '').toLowerCase()) {
+              const adminHash = sha256Hex(`${adminRecord.salt}:${password}`);
+              if (!timingSafeHexEqual(adminHash, adminRecord.passwordHash)) {
+                return res.status(401).json({ ok: false, error: 'Incorrect password for Admin.' });
+              }
+              return res.status(200).json({
+                ok: true,
+                mode: 'firebase-rtdb',
+                isAdmin: true,
+                token: signAdminToken(adminRecord),
+                username: adminRecord.username,
+                gameState
+              });
+            }
+          } catch (_) {}
+
           return res.status(404).json({
             ok: false,
             error: 'Team not found. Check spelling or register as a new team.'

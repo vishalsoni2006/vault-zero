@@ -44,20 +44,205 @@
     return `${m}:${s}`;
   }
 
-  async function callAdminApi(payload) {
-    const res = await fetch('/api/admin', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(AdminState.token ? { Authorization: `Bearer ${AdminState.token}` } : {})
-      },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (res.status === 401 && payload.action !== 'login' && payload.action !== 'changePassword') {
-      window.adminLogout();
+  function getDirectDbUrl() {
+    const cfg = (typeof window !== 'undefined' && window.VAULT_FIREBASE_CONFIG) || {};
+    return String(cfg.databaseURL || '').trim().replace(/\/+$/, '');
+  }
+
+  async function fetchDirectSnapshot(baseUrl) {
+    const [tRes, gRes, eRes] = await Promise.all([
+      fetch(`${baseUrl}/vaultZero/teams.json`),
+      fetch(`${baseUrl}/vaultZero/gameState.json`),
+      fetch(`${baseUrl}/vaultZero/eventEnded.json`)
+    ]);
+    const tObj = tRes.ok ? await tRes.json() : {};
+    const gsRaw = gRes.ok ? await gRes.json() : null;
+    const evRaw = eRes.ok ? await eRes.json() : false;
+    const status = gsRaw && ['WAITING', 'LIVE', 'ENDED'].includes(gsRaw.status)
+      ? gsRaw.status
+      : (evRaw === true ? 'ENDED' : 'WAITING');
+    const gameState = {
+      status,
+      startedAt: gsRaw && typeof gsRaw.startedAt === 'number' ? gsRaw.startedAt : null,
+      endedAt: gsRaw && typeof gsRaw.endedAt === 'number' ? gsRaw.endedAt : null,
+      proctorStrict: gsRaw && typeof gsRaw.proctorStrict === 'boolean' ? gsRaw.proctorStrict : true,
+      announcement: gsRaw && typeof gsRaw.announcement === 'string' ? gsRaw.announcement : '',
+      updatedAt: gsRaw && typeof gsRaw.updatedAt === 'number' ? gsRaw.updatedAt : 0
+    };
+    const teams = tObj && typeof tObj === 'object'
+      ? Object.values(tObj).filter((v) => v && v.teamId && v.teamName)
+      : [];
+    const sorted = (window.VaultCrypto && typeof window.VaultCrypto.sortRecords === 'function')
+      ? window.VaultCrypto.sortRecords(teams)
+      : teams;
+    return { gameState, eventEnded: gameState.status === 'ENDED', teams: sorted };
+  }
+
+  async function writeDirectGameState(baseUrl, nextState) {
+    await Promise.all([
+      fetch(`${baseUrl}/vaultZero/gameState.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextState)
+      }),
+      fetch(`${baseUrl}/vaultZero/eventEnded.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextState.status === 'ENDED')
+      })
+    ]);
+  }
+
+  async function directAdminFallback(payload) {
+    const baseUrl = getDirectDbUrl();
+    if (!baseUrl) {
+      return { ok: false, status: 500, data: { error: 'Firebase Database URL not configured.' } };
     }
-    return { ok: res.ok && data.ok, status: res.status, data };
+    const admRes = await fetch(`${baseUrl}/vaultZero/adminAuth.json`);
+    if (!admRes.ok) {
+      return { ok: false, status: 502, data: { error: 'Failed reading Admin credentials from Firebase.' } };
+    }
+    const adminRec = await admRes.json();
+    if (!adminRec || !adminRec.passwordHash) {
+      return { ok: false, status: 503, data: { error: 'Admin credentials not initialized in Firebase.' } };
+    }
+
+    const action = payload.action || 'status';
+    if (action === 'login') {
+      const u = String(payload.username || '').trim();
+      const p = String(payload.password || '');
+      if (u.toLowerCase() !== String(adminRec.username || '').toLowerCase()) {
+        return { ok: false, status: 401, data: { error: 'Invalid admin username or password.' } };
+      }
+      const cand = await window.VaultCrypto.sha256Hex(`${adminRec.salt}:${p}`);
+      if (cand !== adminRec.passwordHash) {
+        return { ok: false, status: 401, data: { error: 'Invalid admin username or password.' } };
+      }
+      const snap = await fetchDirectSnapshot(baseUrl);
+      return {
+        ok: true,
+        status: 200,
+        data: { ok: true, token: `direct:${adminRec.passwordHash}`, username: adminRec.username, ...snap }
+      };
+    }
+
+    if (AdminState.token !== `direct:${adminRec.passwordHash}`) {
+      window.adminLogout();
+      return { ok: false, status: 401, data: { error: 'Unauthorized direct admin session.' } };
+    }
+
+    if (action === 'status') {
+      return { ok: true, status: 200, data: { ok: true, ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+
+    const now = Date.now();
+    const cur = await fetchDirectSnapshot(baseUrl);
+    if (action === 'start') {
+      await writeDirectGameState(baseUrl, { ...cur.gameState, status: 'LIVE', startedAt: now, endedAt: null, updatedAt: now });
+      return { ok: true, status: 200, data: { ok: true, message: 'Game started for all teams.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'wait') {
+      await writeDirectGameState(baseUrl, { ...cur.gameState, status: 'WAITING', startedAt: null, endedAt: null, updatedAt: now });
+      return { ok: true, status: 200, data: { ok: true, message: 'Game returned to Standby mode.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'end') {
+      await writeDirectGameState(baseUrl, { ...cur.gameState, status: 'ENDED', startedAt: cur.gameState.startedAt || now, endedAt: now, updatedAt: now });
+      const activeTeams = cur.teams.filter((t) => t.status === 'ACTIVE');
+      await Promise.all(activeTeams.map((t) =>
+        fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(t.teamId)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...t, status: 'CLOSED', reason: 'Event ended by Admin', updatedAt: now })
+        })
+      ));
+      return { ok: true, status: 200, data: { ok: true, message: 'Event ended. Final leaderboard unlocked.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'setProctor') {
+      const strict = Boolean(payload.proctorStrict);
+      await writeDirectGameState(baseUrl, { ...cur.gameState, proctorStrict: strict, updatedAt: now });
+      return { ok: true, status: 200, data: { ok: true, message: strict ? 'Proctor Mode ON.' : 'Proctor Mode OFF.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'broadcast') {
+      const announcement = String(payload.announcement || '').trim().slice(0, 200);
+      await writeDirectGameState(baseUrl, { ...cur.gameState, announcement, updatedAt: now });
+      return { ok: true, status: 200, data: { ok: true, message: announcement ? 'Broadcast sent.' : 'Broadcast cleared.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'adjustPoints') {
+      const team = cur.teams.find((t) => t.teamId === payload.teamId);
+      if (!team) return { ok: false, status: 404, data: { error: 'Team not found.' } };
+      const nextPts = Math.max(0, Math.min(5000, Math.round((team.points ?? 500) + Number(payload.delta || 0))));
+      await fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(team.teamId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...team, points: nextPts, reason: 'Admin points adjustment', updatedAt: now })
+      });
+      return { ok: true, status: 200, data: { ok: true, message: 'Points updated.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'closeTeam') {
+      const team = cur.teams.find((t) => t.teamId === payload.teamId);
+      if (!team) return { ok: false, status: 404, data: { error: 'Team not found.' } };
+      await fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(team.teamId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...team, status: 'CLOSED', reason: 'Force-submitted by Admin', updatedAt: now })
+      });
+      return { ok: true, status: 200, data: { ok: true, message: 'Team closed.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'deleteTeam') {
+      await Promise.all([
+        fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(payload.teamId)}.json`, { method: 'DELETE' }),
+        fetch(`${baseUrl}/vaultZero/auth/${encodeURIComponent(payload.teamId)}.json`, { method: 'DELETE' })
+      ]);
+      return { ok: true, status: 200, data: { ok: true, message: 'Team removed.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'reset') {
+      await Promise.all([
+        ...cur.teams.map((t) => fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(t.teamId)}.json`, { method: 'DELETE' })),
+        ...cur.teams.map((t) => fetch(`${baseUrl}/vaultZero/auth/${encodeURIComponent(t.teamId)}.json`, { method: 'DELETE' }))
+      ]);
+      await writeDirectGameState(baseUrl, { status: 'WAITING', startedAt: null, endedAt: null, proctorStrict: true, announcement: '', updatedAt: now });
+      return { ok: true, status: 200, data: { ok: true, message: 'All teams cleared and game reset.', ...(await fetchDirectSnapshot(baseUrl)) } };
+    }
+    if (action === 'changePassword') {
+      const curHash = await window.VaultCrypto.sha256Hex(`${adminRec.salt}:${payload.currentPassword || ''}`);
+      if (curHash !== adminRec.passwordHash) return { ok: false, status: 401, data: { error: 'Current password is incorrect.' } };
+      const nextSalt = window.VaultCrypto.randomSaltHex();
+      const nextHash = await window.VaultCrypto.sha256Hex(`${nextSalt}:${payload.newPassword}`);
+      await fetch(`${baseUrl}/vaultZero/adminAuth.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: adminRec.username, salt: nextSalt, passwordHash: nextHash, updatedAt: now })
+      });
+      return { ok: true, status: 200, data: { ok: true, token: `direct:${nextHash}`, message: 'Admin password updated.' } };
+    }
+    return { ok: false, status: 400, data: { error: 'Unknown action.' } };
+  }
+
+  async function callAdminApi(payload) {
+    if (AdminState.token && AdminState.token.startsWith('direct:')) {
+      return directAdminFallback(payload);
+    }
+
+    try {
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(AdminState.token ? { Authorization: `Bearer ${AdminState.token}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 404 || res.status === 405 || res.status >= 500) {
+        return directAdminFallback(payload);
+      }
+      const data = await res.json();
+      if (res.status === 401 && payload.action !== 'login' && payload.action !== 'changePassword') {
+        window.adminLogout();
+      }
+      return { ok: res.ok && data.ok, status: res.status, data };
+    } catch (_) {
+      return directAdminFallback(payload);
+    }
   }
 
   window.adminLogin = async function () {

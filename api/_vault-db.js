@@ -141,6 +141,25 @@ function verifyAdminToken(token, adminRecord) {
   return timingSafeHexEqual(sig, expected);
 }
 
+async function loadAdminRecord(baseUrl) {
+  const envUser = (process.env.ADMIN_USERNAME || '').trim();
+  const envPass = (process.env.ADMIN_PASSWORD || '').trim();
+  if (envPass) {
+    const salt = 'env_vault_zero_salt';
+    return {
+      username: envUser || 'admin',
+      salt,
+      passwordHash: sha256Hex(`${salt}:${envPass}`),
+      fromEnv: true
+    };
+  }
+
+  const res = await fetch(withAuth(`${baseUrl}/vaultZero/adminAuth.json`));
+  if (!res.ok) throw new Error(`Failed reading adminAuth (${res.status})`);
+  const data = await res.json();
+  return data && data.passwordHash ? data : null;
+}
+
 module.exports = {
   crypto,
   VALID_STATUSES,
@@ -155,6 +174,7 @@ module.exports = {
   normalizeGameState,
   buildTeamPayload,
   sortRecords,
+  loadAdminRecord,
   signAdminToken,
   verifyAdminToken
 };

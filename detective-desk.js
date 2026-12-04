@@ -181,74 +181,11 @@
   }
 
   function randomSaltHex() {
-    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-      const bytes = new Uint8Array(8);
-      crypto.getRandomValues(bytes);
-      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    }
-    return `${Math.random().toString(16).slice(2, 10)}${Math.random().toString(16).slice(2, 10)}`.slice(0, 16);
-  }
-
-  // Compact pure-JS SHA-256 fallback only used when Web Crypto is unavailable (e.g. file://)
-  function sha256Fallback(ascii) {
-    function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
-    const maxWord = Math.pow(2, 32);
-    const words = [];
-    const asciiBitLength = ascii.length * 8;
-    const hash = [];
-    const k = [];
-    let primeCounter = 0;
-    const isComposite = {};
-    for (let candidate = 2; primeCounter < 64; candidate++) {
-      if (!isComposite[candidate]) {
-        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
-        hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
-        k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
-      }
-    }
-    ascii += '\x80';
-    while (ascii.length % 64 - 56) ascii += '\x00';
-    for (let i = 0; i < ascii.length; i++) {
-      const j = ascii.charCodeAt(i);
-      words[i >> 2] |= j << ((3 - i) % 4) * 8;
-    }
-    words[words.length] = (asciiBitLength / maxWord) | 0;
-    words[words.length] = asciiBitLength;
-    for (let j = 0; j < words.length;) {
-      const w = words.slice(j, j += 16);
-      const oldHash = hash.slice(0);
-      for (let i = 0; i < 64; i++) {
-        const w15 = w[i - 15], w2 = w[i - 2];
-        const a = hash[0], e = hash[4];
-        const temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i]
-          + (w[i] = i < 16 ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
-        const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-        hash.unshift((temp1 + temp2) | 0);
-        hash.pop();
-        hash[4] = (hash[4] + temp1) | 0;
-      }
-      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
-    }
-    let result = '';
-    for (let i = 0; i < 8; i++) {
-      for (let j = 3; j + 1; j--) {
-        const b = (hash[i] >> (j * 8)) & 255;
-        result += (b < 16 ? '0' : '') + b.toString(16);
-      }
-    }
-    return result;
+    return window.VaultCrypto.randomSaltHex();
   }
 
   async function sha256HexClient(str) {
-    try {
-      if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-        const data = new TextEncoder().encode(String(str));
-        const digest = await crypto.subtle.digest('SHA-256', data);
-        return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-      }
-    } catch (_) {}
-    const utf8 = unescape(encodeURIComponent(String(str)));
-    return sha256Fallback(utf8);
+    return window.VaultCrypto.sha256Hex(str);
   }
 
   function isEventEnded() {
@@ -268,11 +205,7 @@
   }
 
   function sortRecords(records) {
-    return records.slice().sort((a, b) => {
-      if ((b.sealsCleared || 0) !== (a.sealsCleared || 0)) return (b.sealsCleared || 0) - (a.sealsCleared || 0);
-      if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
-      return (a.elapsedSeconds || 0) - (b.elapsedSeconds || 0);
-    });
+    return window.VaultCrypto.sortRecords(records);
   }
 
   function mergeTeamList(remoteList) {
@@ -989,7 +922,11 @@
       return { ok: true, payload: initialTeam };
     }
 
-    const [aRes, tRes] = await Promise.all([fetch(authUrl), fetch(teamUrl)]);
+    const [aRes, tRes, gRes] = await Promise.all([
+      fetch(authUrl),
+      fetch(teamUrl),
+      fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
+    ]);
     if (!aRes.ok) return { ok: false, error: 'Could not reach Firebase authentication.' };
     const authData = await aRes.json();
     if (!authData || !authData.salt || !authData.passwordHash) {
@@ -1000,9 +937,11 @@
       return { ok: false, error: 'Incorrect password for this team.' };
     }
     const teamData = tRes.ok ? await tRes.json() : null;
+    const gsData = gRes.ok ? await gRes.json() : null;
     State.storageMode = 'Firebase Direct';
     return {
       ok: true,
+      gameState: gsData || undefined,
       payload: teamData || {
         teamId,
         teamName: authData.teamName || teamName,
@@ -1012,7 +951,23 @@
     };
   }
 
+  function redirectToAdminPortal(token, username, mode) {
+    try {
+      sessionStorage.setItem('p0_vault_zero_admin_token', JSON.stringify({
+        token,
+        username,
+        mode: mode || 'api'
+      }));
+    } catch (_) {}
+    setInlineMessage('teamEntryFeedback', 'Admin verified. Redirecting to Admin Console...', 'ok');
+    const path = (window.location && window.location.pathname) ? window.location.pathname : '';
+    const proto = (window.location && window.location.protocol) ? window.location.protocol : '';
+    const target = (proto === 'file:' || path.endsWith('.html')) ? 'admin.html' : '/admin';
+    window.location.href = target;
+  }
+
   async function tryAdminLoginAndRedirect(username, password) {
+    let apiError = null;
     try {
       const admRes = await fetch('/api/admin', {
         method: 'POST',
@@ -1022,22 +977,39 @@
       if (admRes.ok) {
         const data = await admRes.json();
         if (data && data.ok && data.token) {
-          try {
-            sessionStorage.setItem('p0_vault_zero_admin_token', JSON.stringify({
-              token: data.token,
-              username: data.username || username
-            }));
-          } catch (_) {}
-          setInlineMessage('teamEntryFeedback', 'Admin verified. Redirecting to Admin Console...', 'ok');
-          const target = (window.location && window.location.pathname && window.location.pathname.endsWith('.html'))
-            ? 'admin.html'
-            : '/admin';
-          window.location.href = target;
-          return true;
+          redirectToAdminPortal(data.token, data.username || username, 'api');
+          return { redirected: true };
         }
+      } else if (admRes.status === 401) {
+        return { redirected: false, error: 'Invalid admin password.' };
       }
-    } catch (_) {}
-    return false;
+    } catch (err) {
+      apiError = err;
+    }
+
+    // Direct Firebase RTDB fallback when /api/admin is unavailable (e.g. local HTTP / Live Server)
+    if (State.firebaseUrl) {
+      try {
+        const admRes = await fetch(`${State.firebaseUrl}/vaultZero/adminAuth.json`);
+        if (admRes.ok) {
+          const adminData = await admRes.json();
+          if (adminData && adminData.username && username.toLowerCase() === String(adminData.username).toLowerCase()) {
+            const candidate = await sha256HexClient(`${adminData.salt}:${password}`);
+            if (candidate !== adminData.passwordHash) {
+              return { redirected: false, error: 'Invalid admin password.' };
+            }
+            const directToken = `direct:${adminData.passwordHash}`;
+            redirectToAdminPortal(directToken, adminData.username, 'direct');
+            return { redirected: true };
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (apiError && /^(vaultadmin|admin)$/i.test(username)) {
+      return { redirected: false, error: 'Unable to verify Admin credentials right now.' };
+    }
+    return { redirected: false };
   }
 
   window.submitTeamAuth = async function () {
@@ -1078,8 +1050,12 @@
     try {
       // If user entered Admin credentials on the login page, redirect directly to Admin Portal
       if (looksAdmin) {
-        const redirected = await tryAdminLoginAndRedirect(enteredName, enteredPw);
-        if (redirected) return;
+        const admCheck = await tryAdminLoginAndRedirect(enteredName, enteredPw);
+        if (admCheck.redirected) return;
+        if (admCheck.error) {
+          setInlineMessage('teamEntryFeedback', admCheck.error, 'err');
+          return;
+        }
       }
 
       let result = null;
@@ -1100,6 +1076,10 @@
         });
         lbStatus = apiRes.status;
         const json = await apiRes.json();
+        if (json && json.ok && json.isAdmin && json.token) {
+          redirectToAdminPortal(json.token, json.username || enteredName, 'api');
+          return;
+        }
         if (json && json.mode === 'firebase-rtdb') {
           State.storageMode = 'Firebase Synced';
           result = json;
@@ -1108,10 +1088,14 @@
         }
       } catch (_) {}
 
-      // Also support custom Admin usernames entered on Team / Admin Login tab
-      if (action === 'login' && lbStatus === 404 && !looksAdmin) {
-        const redirected = await tryAdminLoginAndRedirect(enteredName, enteredPw);
-        if (redirected) return;
+      // Also support custom Admin usernames entered on Login
+      if (action === 'login' && (lbStatus === 404 || lbStatus === 0) && !looksAdmin) {
+        const admCheck = await tryAdminLoginAndRedirect(enteredName, enteredPw);
+        if (admCheck.redirected) return;
+        if (admCheck.error) {
+          setInlineMessage('teamEntryFeedback', admCheck.error, 'err');
+          return;
+        }
       }
 
       if (!result) {
