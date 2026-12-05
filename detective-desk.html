@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=5">
+  <link rel="stylesheet" href="detective-desk.css?v=6">
 </head>
 <body class="desk-body">
 
@@ -21,18 +21,18 @@
       <div class="vault-intro-crest-wrap">
         <div class="vault-intro-aura aic-aura"></div>
         <div class="vault-intro-crest-card aic-crest-card">
-          <svg class="vault-intro-svg aic-svg" viewBox="0 0 140 140" width="128" height="128" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg class="vault-intro-svg aic-svg" viewBox="0 0 140 140" width="132" height="132" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="aicLeftArcGrad" x1="20" y1="20" x2="70" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38bdf8"/>
-                <stop offset="100%" stop-color="#0284c7"/>
+              <linearGradient id="aicLeftArcGrad" x1="18" y1="20" x2="64" y2="122" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff8c1a"/>
+                <stop offset="100%" stop-color="#f97316"/>
               </linearGradient>
-              <linearGradient id="aicRightArcGrad" x1="70" y1="20" x2="120" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#f59e0b"/>
-                <stop offset="100%" stop-color="#ea580c"/>
+              <linearGradient id="aicRightArcGrad" x1="76" y1="20" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="100%" stop-color="#06b6d4"/>
               </linearGradient>
               <filter id="aicGlow" filterUnits="userSpaceOnUse" x="-20" y="-20" width="180" height="180">
-                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feGaussianBlur stdDeviation="2.2" result="blur"/>
                 <feMerge>
                   <feMergeNode in="blur"/>
                   <feMergeNode in="SourceGraphic"/>
@@ -40,15 +40,30 @@
               </filter>
             </defs>
 
-            <!-- Split A.I. Club Orbital Arcs -->
-            <path class="aic-arc-left" d="M67 20 A50 50 0 0 0 67 120" stroke="url(#aicLeftArcGrad)" stroke-width="5.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
-            <path class="aic-arc-right" d="M73 20 A50 50 0 0 1 73 120" stroke="url(#aicRightArcGrad)" stroke-width="5.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <!-- Left Orange Circuit Arc + Nodes -->
+            <path class="aic-arc-left" d="M64 18 A52 52 0 0 0 64 122" stroke="url(#aicLeftArcGrad)" stroke-width="4.4" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <!-- Right Cyan Circuit Arc + Nodes -->
+            <path class="aic-arc-right" d="M76 18 A52 52 0 0 1 76 122" stroke="url(#aicRightArcGrad)" stroke-width="4.4" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
 
-            <!-- A.I. Club Monogram (Centered Stylized A / I / C) -->
-            <path class="aic-stroke-a" d="M41 90 L57 48 L57 90 M47 76 H57" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#aicGlow)"/>
-            <path class="aic-stroke-i" d="M69 48 L69 90" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
-            <path class="aic-stroke-c" d="M98 52 C80 50, 80 88, 98 86" stroke="url(#aicRightArcGrad)" stroke-width="4.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
-            <circle class="aic-spark" cx="69" cy="39" r="3.4" fill="#fbbf24" filter="url(#aicGlow)"/>
+            <!-- Center A.I. Club Monogram matching attached logo -->
+            <path class="aic-stroke-a" d="M32 82 L59 44 L59 127" stroke="#f3efe6" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#aicGlow)"/>
+            <path class="aic-stroke-i" d="M70 11 L70 96" stroke="#f3efe6" stroke-width="4.4" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <path class="aic-stroke-c" d="M100 44 H82 V92 H100" stroke="#f3efe6" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#aicGlow)"/>
+
+            <!-- Circuit Terminal Dots -->
+            <g class="aic-nodes" filter="url(#aicGlow)">
+              <circle cx="64" cy="18" r="3.4" fill="#ff8c1a"/>
+              <circle cx="64" cy="122" r="3.4" fill="#f97316"/>
+              <circle cx="76" cy="18" r="3.4" fill="#22d3ee"/>
+              <circle cx="76" cy="122" r="3.4" fill="#06b6d4"/>
+              <circle cx="32" cy="82" r="3.4" fill="#f3efe6"/>
+              <circle cx="59" cy="44" r="3.1" fill="#f3efe6"/>
+              <circle cx="59" cy="127" r="3.4" fill="#f3efe6"/>
+              <circle class="aic-spark" cx="70" cy="11" r="3.6" fill="#f3efe6"/>
+              <circle cx="70" cy="96" r="3.4" fill="#f3efe6"/>
+              <circle cx="100" cy="44" r="3.4" fill="#f3efe6"/>
+              <circle cx="100" cy="92" r="3.4" fill="#f3efe6"/>
+            </g>
           </svg>
         </div>
       </div>
@@ -286,10 +301,10 @@
 
         <div class="paid-hints-stack">
           <div class="field-hint-box" id="hintBox1_1" style="display: none;">
-            <strong>HINT 1 (PAID):</strong> Test two completely disjoint 4-digit guesses first (for instance <code>1-2-3-4</code> and <code>5-6-7-8</code>) to quickly identify which digits appear anywhere in the code.
+            <strong>HINT 1 (PAID):</strong> Try two guesses with completely different numbers first (for example, <code>1-2-3-4</code> and <code>5-6-7-8</code>). This quickly shows you which digits are in the code.
           </div>
           <div class="field-hint-box" id="hintBox1_2" style="display: none;">
-            <strong>HINT 2 (PAID):</strong> All four digits in the secret sequence are distinct, and the code is an even number (its last digit is even). Compare how lamps change when shifting a candidate digit between slots.
+            <strong>HINT 2 (PAID):</strong> All 4 digits in the code are different (no repeats), and the last digit is an even number (0, 2, 4, 6, or 8). Watch how the green and yellow lights change when you move a digit to a new spot.
           </div>
           <div class="hint-status-line" id="hintStatus1"></div>
         </div>
@@ -380,10 +395,10 @@
 
         <div class="paid-hints-stack">
           <div class="field-hint-box" id="hintBox2_1" style="display: none;">
-            <strong>HINT 1 (PAID):</strong> None of the three answers are tangible objects you can pick up. Each describes an intangible occurrence tied to sound, movement, and quiet.
+            <strong>HINT 1 (PAID):</strong> None of the 3 answers are things you can hold or touch. Each answer is about sound, walking, or being quiet.
           </div>
           <div class="field-hint-box" id="hintBox2_2" style="display: none;">
-            <strong>HINT 2 (PAID):</strong> Match each ring to its core sense: Ring I returns sound off solid rock, Ring II is the trace you multiply as you walk forward, and Ring III shatters the instant someone speaks.
+            <strong>HINT 2 (PAID):</strong> Match each ring to what happens: Ring I is a sound bouncing back off rocks, Ring II is the marks you leave behind as you walk, and Ring III breaks the moment someone talks.
           </div>
           <div class="hint-status-line" id="hintStatus2"></div>
         </div>
@@ -514,10 +529,10 @@
 
         <div class="paid-hints-stack">
           <div class="field-hint-box" id="hintBox3_1" style="display: none;">
-            <strong>HINT 1 (PAID):</strong> Comparing 1 cell against 1 cell on the first weighing leaves too many suspects unmeasured. Leave a pair aside on the rack so one weighing tests most of the set at once.
+            <strong>HINT 1 (PAID):</strong> Weighing just 1 cell against 1 cell first leaves too many cells untested. Weigh a bigger group on each pan first to narrow down more cells in one try.
           </div>
           <div class="field-hint-box" id="hintBox3_2" style="display: none;">
-            <strong>HINT 2 (PAID):</strong> Divide the cells into 3 vs. 3 on the pans while keeping 2 off the scale. Whether the beam tips or levels, your second weighing of 1 vs. 1 narrows down the single heavy cell cleanly.
+            <strong>HINT 2 (PAID):</strong> Put 3 cells on the Left pan and 3 cells on the Right pan, and keep 2 cells off the scale. Whether it tips or stays balanced, one more 1-vs-1 weigh will find the heavy cell.
           </div>
           <div class="hint-status-line" id="hintStatus3"></div>
         </div>
@@ -663,7 +678,7 @@
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint4_1" onclick="purchaseHint(4, 1)">Color Hint (-50 PTS)</button>
-            <button type="button" class="hint-buy-btn" id="btnHint4_2" onclick="purchaseHint(4, 2)">Wire Hint (-100 PTS)</button>
+            <button type="button" class="hint-buy-btn free-hint" id="btnHint4_2" onclick="purchaseHint(4, 2)">Wire Hint (FREE)</button>
           </div>
         </div>
 
@@ -674,10 +689,10 @@
 
         <div class="paid-hints-stack">
           <div class="field-hint-box" id="hintBox4_1" style="display: none;">
-            <strong>COLOR HINT (PAID):</strong> Read Rules I through IV in order from left to right. Think of the natural hues of brimstone (sulfur), corroded iron (rust), copper patina in moist air with CO<sub>2</sub>, and the cloudless noon sky across Terminals 01–04.
+            <strong>COLOR HINT (PAID):</strong> Read Rules I to IV from left to right (Terminals 01 to 04). Match each rule to an everyday color: yellow sulfur, red rust on iron, green old copper, and a clear blue sky.
           </div>
           <div class="field-hint-box" id="hintBox4_2" style="display: none;">
-            <strong>WIRE HINT (PAID):</strong> Compare the four cables along the visible light spectrum: warm shades vibrate at lower frequencies and longer wavelengths, while cold shades sit at the short-wavelength, high-frequency end. Eliminate the three hazard/decoy rules first.
+            <strong>WIRE HINT (FREE):</strong> Think of rainbow light colors (Red, Yellow, Green, Blue). Red has the lowest frequency and longest wave, while Blue has the highest frequency and shortest wave. Skip the first three risky or fake wires and cut the cold, highest-frequency wire!
           </div>
           <div class="hint-status-line" id="hintStatus4"></div>
         </div>
@@ -788,6 +803,10 @@
 
             <div class="plaque-drawer" id="plaqueDrawer" style="display: none;">
               <p><strong>I.</strong> Shuns Sulfur at gate 1 and its neighbor. &nbsp;|&nbsp; <strong>II.</strong> Child of Rust carries 30,000V beside it. &nbsp;|&nbsp; <strong>III.</strong> Third sits copper exposed to air, moisture, and carbon dioxide (silent decoy). &nbsp;|&nbsp; <strong>IV.</strong> Fourth post holds highest frequency, shortest wavelength.</p>
+            </div>
+
+            <div class="field-hint-box free-wire-hint-inline" id="wire4bFreeHint">
+              <strong>FREE HINT (PART B):</strong> Think of rainbow light colors (Red &rarr; Yellow &rarr; Green &rarr; Blue). Red has the longest wave and lowest frequency; Blue has the shortest wave and highest frequency. Skip the danger and fake wires in Rules I–III and cut the cold, highest-frequency wire!
             </div>
 
             <div class="wires-terminal-bay">
@@ -1175,6 +1194,6 @@
 
   <script src="firebase-config.js"></script>
   <script src="vault-crypto.js"></script>
-  <script src="detective-desk.js?v=5"></script>
+  <script src="detective-desk.js?v=6"></script>
 </body>
 </html>

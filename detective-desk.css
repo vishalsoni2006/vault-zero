@@ -2707,7 +2707,29 @@ button {
 
 .aic-spark {
   opacity: 0;
-  transform-origin: 69px 39px;
+  transform-origin: 70px 11px;
+}
+
+.aic-nodes {
+  opacity: 0;
+}
+
+.vault-intro-overlay.is-playing .aic-nodes {
+  animation: vzCopyRise 0.45s ease-out 0.9s forwards;
+}
+
+.hint-buy-btn.free-hint {
+  border-color: rgba(63, 135, 82, 0.72);
+  color: #7cc991;
+}
+
+.hint-buy-btn.free-hint:hover {
+  background: rgba(63, 135, 82, 0.16);
+  border-color: #6bc481;
+}
+
+.free-wire-hint-inline {
+  margin-bottom: 10px;
 }
 
 .vault-intro-overlay.is-playing .aic-stroke-a {

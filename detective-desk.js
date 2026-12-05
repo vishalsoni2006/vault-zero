@@ -768,9 +768,9 @@
         if (hBox) hBox.style.display = 'none';
         if (hBtn) {
           hBtn.classList.remove('owned');
-          const cost = HINT_COSTS[hNum] || 50;
+          const cost = (i === 4 && hNum === 2) ? 0 : (HINT_COSTS[hNum] || 50);
           hBtn.textContent = i === 4
-            ? (hNum === 1 ? `Color Hint (-${cost} PTS)` : `Wire Hint (-${cost} PTS)`)
+            ? (hNum === 1 ? `Color Hint (-${cost} PTS)` : 'Wire Hint (FREE)')
             : `Hint ${hNum} (-${cost} PTS)`;
         }
       });
@@ -1789,21 +1789,24 @@
     const box = document.getElementById(`hintBox${key}`);
     const btn = document.getElementById(`btnHint${key}`);
     const statusId = `hintStatus${level}`;
-    const cost = HINT_COSTS[hintNum] || 50;
+    const isFree = level === 4 && hintNum === 2;
+    const cost = isFree ? 0 : (HINT_COSTS[hintNum] || 50);
 
-    // Already paid: toggle visibility at zero additional cost
+    // Already unlocked: toggle visibility at zero additional cost
     if (State.purchasedHints.has(key)) {
       if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
       return;
     }
 
-    if (State.points < cost) {
+    if (!isFree && State.points < cost) {
       setInlineMessage(statusId, `Not enough points (need ${cost} PTS, you have ${State.points} PTS).`, 'err');
       return;
     }
 
-    State.points -= cost;
-    State.hintsPaidCount++;
+    if (!isFree) {
+      State.points -= cost;
+      State.hintsPaidCount++;
+    }
     State.purchasedHints.add(key);
     // Proctor listeners: fullscreen enforcement & tab-switch detection
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -1826,7 +1829,13 @@
         ? (hintNum === 1 ? 'Color Hint (OWNED)' : 'Wire Hint (OWNED)')
         : `Hint ${hintNum} (OWNED)`;
     }
-    setInlineMessage(statusId, `Hint ${hintNum} unlocked (-${cost} PTS). Points left: ${State.points} PTS.`, 'warn');
+    setInlineMessage(
+      statusId,
+      isFree
+        ? `Free Wire Hint opened! Points left: ${State.points} PTS.`
+        : `Hint ${hintNum} unlocked (-${cost} PTS). Points left: ${State.points} PTS.`,
+      isFree ? 'ok' : 'warn'
+    );
     upsertTeamRecord('ACTIVE', `Purchased hint ${level}.${hintNum}`);
   };
 
