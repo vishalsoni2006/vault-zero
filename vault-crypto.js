@@ -92,11 +92,11 @@
     const maxLvl = clamp(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
     const fuseBoxOpen = Boolean(team.fuseBoxOpen);
     const curSafeAtt = clamp(team.attemptsLeft, 0, 6, 6);
-    const curRidAtt = clamp(team.riddleAttemptsLeft, 0, 4, 4);
+    const curRidAtt = clamp(team.riddleAttemptsLeft, 0, 2, 2);
     const curCellAtt = clamp(team.cellDeclareAttemptsLeft, 0, 2, 2);
     const curWeighs = clamp(team.weighsRemaining, 0, 2, 2);
     const curLatchAtt = clamp(team.fuseLatchAttemptsLeft, 0, 2, 2);
-    const curStage1Secs = clamp(team.fuseStage1Countdown, 0, 90, 90);
+    const curStage1Secs = clamp(team.fuseStage1Countdown, 0, 180, 180);
     const curCutAtt = clamp(team.wireCutAttemptsLeft, 0, 2, 2);
     const curFuseSecs = clamp(team.fuseCountdown, 0, 60, 60);
 
@@ -107,11 +107,11 @@
       sealsCleared: cleared,
       maxUnlockedLevel: maxLvl,
       attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
-      riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
+      riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 2 : curRidAtt,
       cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
       weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
       fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 2 : curLatchAtt,
-      fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 90 : curStage1Secs,
+      fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 180 : curStage1Secs,
       wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
       fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
       tabWarnings: 0,

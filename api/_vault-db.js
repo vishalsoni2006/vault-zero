@@ -100,11 +100,11 @@ function buildTeamPayload(body, existing = {}) {
     maxUnlockedLevel: clampInt(body.maxUnlockedLevel ?? existing.maxUnlockedLevel, 1, 4, 1),
     purchasedHints: normalizePurchasedHints(body.purchasedHints ?? existing.purchasedHints),
     attemptsLeft: clampInt(body.attemptsLeft ?? existing.attemptsLeft, 0, 6, 6),
-    riddleAttemptsLeft: clampInt(body.riddleAttemptsLeft ?? existing.riddleAttemptsLeft, 0, 4, 4),
+    riddleAttemptsLeft: clampInt(body.riddleAttemptsLeft ?? existing.riddleAttemptsLeft, 0, 2, 2),
     weighsRemaining: clampInt(body.weighsRemaining ?? existing.weighsRemaining, 0, 2, 2),
     cellDeclareAttemptsLeft: clampInt(body.cellDeclareAttemptsLeft ?? existing.cellDeclareAttemptsLeft, 0, 2, 2),
     fuseLatchAttemptsLeft: clampInt(body.fuseLatchAttemptsLeft ?? existing.fuseLatchAttemptsLeft, 0, 2, 2),
-    fuseStage1Countdown: clampInt(body.fuseStage1Countdown ?? existing.fuseStage1Countdown, 0, 90, 90),
+    fuseStage1Countdown: clampInt(body.fuseStage1Countdown ?? existing.fuseStage1Countdown, 0, 180, 180),
     fuseBoxOpen: Boolean(body.fuseBoxOpen ?? existing.fuseBoxOpen ?? false),
     fuseCountdown: clampInt(body.fuseCountdown ?? existing.fuseCountdown, 0, 60, 60),
     wireCutAttemptsLeft: clampInt(body.wireCutAttemptsLeft ?? existing.wireCutAttemptsLeft, 0, 2, 2),
@@ -118,11 +118,11 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
   const maxLvl = clampInt(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
   const fuseBoxOpen = Boolean(team.fuseBoxOpen);
   const curSafeAtt = clampInt(team.attemptsLeft, 0, 6, 6);
-  const curRidAtt = clampInt(team.riddleAttemptsLeft, 0, 4, 4);
+  const curRidAtt = clampInt(team.riddleAttemptsLeft, 0, 2, 2);
   const curCellAtt = clampInt(team.cellDeclareAttemptsLeft, 0, 2, 2);
   const curWeighs = clampInt(team.weighsRemaining, 0, 2, 2);
   const curLatchAtt = clampInt(team.fuseLatchAttemptsLeft, 0, 2, 2);
-  const curStage1Secs = clampInt(team.fuseStage1Countdown, 0, 90, 90);
+  const curStage1Secs = clampInt(team.fuseStage1Countdown, 0, 180, 180);
   const curCutAtt = clampInt(team.wireCutAttemptsLeft, 0, 2, 2);
   const curFuseSecs = clampInt(team.fuseCountdown, 0, 60, 60);
 
@@ -133,11 +133,11 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
     sealsCleared: cleared,
     maxUnlockedLevel: maxLvl,
     attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
-    riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
+    riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 2 : curRidAtt,
     cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
     weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
     fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 2 : curLatchAtt,
-    fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 90 : curStage1Secs,
+    fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 180 : curStage1Secs,
     wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
     fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
     tabWarnings: 0,

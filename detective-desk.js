@@ -38,7 +38,7 @@
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="6" width="24" height="28" rx="2"/><circle cx="20" cy="16" r="5"/><path d="M13 26h14M15 30h10"/></svg>',
-      background: 'Three riddles block the door. You have 4 tries to pick the right answer for each ring.',
+      background: 'Three riddles block the door. You have 2 tries to pick the right answer for each ring.',
       override: 'Read Riddles I, II, and III, use the up/down arrows to pick the answers for Ring I, II, and III, and click Check Answer.',
       clue: 'None of the answers are physical objects — think of things tied to sound, walking, and quiet.'
     },
@@ -62,7 +62,7 @@
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="6" width="22" height="28" rx="2"/><path d="M21 11l-5 9h6l-3 9"/></svg>',
-      background: 'Final challenge with two parts: Part A gives 90 seconds & 2 tries to match the 4 wire colors; Part B gives 60 seconds & 2 cuts to cut the safe wire.',
+      background: 'Final challenge with two parts: Part A gives 3 minutes & 2 tries to match the 4 wire colors; Part B gives 60 seconds & 2 cuts to cut the safe wire.',
       override: 'Part A: Match Riddles I–IV to Terminals 01–04 from Left to Right. Part B: Use the wavelength rule/hint to cut the safe wire.',
       clue: 'Solve Riddles I–IV from Left to Right first, then compare light wavelengths in Part B.'
     }
@@ -130,7 +130,7 @@
     tumbler2Options: ['TIME', 'FOOTSTEPS', 'BREATH', 'MEMORY', 'HORIZON'],
     tumbler3Options: ['GLASS', 'ICE', 'SILENCE', 'DARKNESS', 'SECRET'],
     tumblerIndices: [0, 0, 0],
-    riddleAttemptsLeft: 4,
+    riddleAttemptsLeft: 2,
     riddleSolved: false,
 
     // Level 3: Balance Scale Fuel Cells (2 weighings, 2 engagement tries)
@@ -144,11 +144,11 @@
     cellDeclareAttemptsLeft: 2,
     cellFound: false,
 
-    // Level 4: Fuse Box Defusal (Part A: 90s / 2 tries; Part B: 60s / 2 wire cuts)
+    // Level 4: Fuse Box Defusal (Part A: 3 mins / 2 tries; Part B: 60s / 2 wire cuts)
     assignedColors: { 1: '', 2: '', 3: '', 4: '' },
     correctColors: ['YELLOW', 'RED', 'GREEN', 'BLUE'],
     fuseLatchAttemptsLeft: 2,
-    fuseStage1Countdown: 90,
+    fuseStage1Countdown: 180,
     fuseStage1TimerInterval: null,
     fuseBoxOpen: false,
     fuseCountdown: 60,
@@ -751,7 +751,7 @@
     State.attemptsLeft = 6;
     State.currentDigits = [];
     State.riddleSolved = false;
-    State.riddleAttemptsLeft = 4;
+    State.riddleAttemptsLeft = 2;
     State.tumblerIndices = [0, 0, 0];
     State.cellFound = false;
     State.weighsRemaining = 2;
@@ -759,7 +759,7 @@
     State.cellDeclareAttemptsLeft = 2;
     State.fuseBoxOpen = false;
     State.fuseLatchAttemptsLeft = 2;
-    State.fuseStage1Countdown = 90;
+    State.fuseStage1Countdown = 180;
     State.fuseCountdown = 60;
     State.wireCut = false;
     State.wireCutAttemptsLeft = 2;
@@ -818,7 +818,7 @@
     const safeAtt = document.getElementById('safeAttemptsRemaining');
     if (safeAtt) safeAtt.textContent = '6 / 6';
     const ridAtt = document.getElementById('riddleAttemptsRemaining');
-    if (ridAtt) ridAtt.textContent = '4 / 4';
+    if (ridAtt) ridAtt.textContent = '2 / 2';
     const weighEl = document.getElementById('deskWeighsRemaining');
     if (weighEl) weighEl.textContent = '2 / 2';
     const declEl = document.getElementById('scaleDeclareAttempts');
@@ -870,9 +870,9 @@
     if (safeAtt) safeAtt.textContent = `${State.attemptsLeft} / 6`;
 
     if (cleared >= 2) State.riddleSolved = true;
-    if (typeof data.riddleAttemptsLeft === 'number') State.riddleAttemptsLeft = Math.max(0, Math.min(4, data.riddleAttemptsLeft));
+    if (typeof data.riddleAttemptsLeft === 'number') State.riddleAttemptsLeft = Math.max(0, Math.min(2, data.riddleAttemptsLeft));
     const ridAtt = document.getElementById('riddleAttemptsRemaining');
-    if (ridAtt) ridAtt.textContent = `${State.riddleAttemptsLeft} / 4`;
+    if (ridAtt) ridAtt.textContent = `${State.riddleAttemptsLeft} / 2`;
 
     if (cleared >= 3) State.cellFound = true;
     if (typeof data.weighsRemaining === 'number') State.weighsRemaining = Math.max(0, Math.min(2, data.weighsRemaining));
@@ -892,7 +892,7 @@
     if (latchEl) latchEl.textContent = `${State.fuseLatchAttemptsLeft} / 2`;
 
     if (typeof data.fuseStage1Countdown === 'number') {
-      State.fuseStage1Countdown = Math.max(0, Math.min(90, data.fuseStage1Countdown));
+      State.fuseStage1Countdown = Math.max(0, Math.min(180, data.fuseStage1Countdown));
     }
     renderFuseStage1Countdown();
 
@@ -1044,7 +1044,7 @@
         maxUnlockedLevel: 1,
         purchasedHints: [],
         attemptsLeft: 6,
-        riddleAttemptsLeft: 4,
+        riddleAttemptsLeft: 2,
         weighsRemaining: 2,
         cellDeclareAttemptsLeft: 2,
         fuseLatchAttemptsLeft: 2,
@@ -2427,16 +2427,16 @@
     } else {
       State.riddleAttemptsLeft--;
       playVaultSfx('error');
-      document.getElementById('riddleAttemptsRemaining').textContent = `${State.riddleAttemptsLeft} / 4`;
+      document.getElementById('riddleAttemptsRemaining').textContent = `${State.riddleAttemptsLeft} / 2`;
 
       if (State.riddleAttemptsLeft <= 0) {
         setInlineMessage('riddleFeedback', 'Out of tries — gate locked.', 'err');
-        finishTeamRun('FAILED', 'Level 2: Used all 4 tries');
+        finishTeamRun('FAILED', 'Level 2: Used all 2 tries');
       } else {
         const noun = wrongCount === 1 ? '1 ring is' : `${wrongCount} rings are`;
         setInlineMessage(
           'riddleFeedback',
-          `Wrong answer — ${noun} incorrect. ${State.riddleAttemptsLeft} tries left.`,
+          `Wrong answer — ${noun} incorrect. ${State.riddleAttemptsLeft} try left.`,
           'err'
         );
         upsertTeamRecord('ACTIVE', `Level 2 try (${State.riddleAttemptsLeft} left)`);
@@ -2681,9 +2681,9 @@
 
   function startFuseStage1Countdown(initialSeconds) {
     clearInterval(State.fuseStage1TimerInterval);
-    State.fuseStage1Countdown = (typeof initialSeconds === 'number' && initialSeconds > 0 && initialSeconds <= 90)
+    State.fuseStage1Countdown = (typeof initialSeconds === 'number' && initialSeconds > 0 && initialSeconds <= 180)
       ? Math.round(initialSeconds)
-      : 90;
+      : 180;
     renderFuseStage1Countdown();
 
     State.fuseStage1TimerInterval = setInterval(() => {
@@ -2696,7 +2696,7 @@
         State.fuseStage1TimerInterval = null;
         playVaultSfx('error');
         setInlineMessage('fuseStage1Feedback', 'Time is up — wire box locked.', 'err');
-        finishTeamRun('FAILED', 'Level 4A: 90-second timer ran out');
+        finishTeamRun('FAILED', 'Level 4A: 3-minute timer ran out');
       }
     }, 1000);
   }

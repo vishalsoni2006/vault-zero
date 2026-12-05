@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=9">
+  <link rel="stylesheet" href="detective-desk.css?v=10">
 </head>
 <body class="desk-body">
 
@@ -390,7 +390,7 @@
         </div>
 
         <p class="chamber-brief">
-          Read the 3 riddles below and match Ring I, Ring II, and Ring III to the right answers. You have 4 tries.
+          Read the 3 riddles below and match Ring I, Ring II, and Ring III to the right answers. You have 2 tries.
         </p>
 
         <div class="paid-hints-stack">
@@ -452,7 +452,7 @@
             <div class="console-section-head">
               <div class="row-between">
                 <h3>Set the 3 Answer Rings</h3>
-                <span class="attempts-chip">TRIES: <strong id="riddleAttemptsRemaining">4 / 4</strong></span>
+                <span class="attempts-chip">TRIES: <strong id="riddleAttemptsRemaining">2 / 2</strong></span>
               </div>
               <p class="console-sub">Click the ▲ and ▼ arrows to pick the answers for Riddles I, II, and III.</p>
             </div>
@@ -683,7 +683,7 @@
         </div>
 
         <p class="chamber-brief">
-          <strong>How to Play Part A (90s Timer &middot; 2 Tries):</strong> Read Riddles I, II, III, and IV below. Each riddle describes a color. Pick those 4 colors in order from Left to Right (Terminal 01 = Riddle I, Terminal 02 = II, Terminal 03 = III, Terminal 04 = IV) and click <strong>Open Wire Box</strong>.<br>
+          <strong>How to Play Part A (3 Min Timer &middot; 2 Tries):</strong> Read Riddles I, II, III, and IV below. Each riddle describes a color. Pick those 4 colors in order from Left to Right (Terminal 01 = Riddle I, Terminal 02 = II, Terminal 03 = III, Terminal 04 = IV) and click <strong>Open Wire Box</strong>.<br>
           <strong>Part B (60s Timer &middot; 2 Cuts):</strong> Once the box opens, cut the 1 safe wire before time runs out.
         </p>
 
@@ -702,7 +702,7 @@
           <!-- STAGE 4A: SEALED JUNCTION BOX -->
           <div class="fuse-box-outer-shell" id="fuseBoxOuterShell">
             <div class="hazard-stripes-bar">
-              <span>HIGH VOLTAGE &middot; SOLVE IN 90 SECONDS</span>
+              <span>HIGH VOLTAGE &middot; SOLVE IN 3 MINUTES</span>
             </div>
 
             <div class="brass-riddle-plate">
@@ -726,7 +726,7 @@
                 <div class="row-between">
                   <h3>Pick the 4 Colors (Left to Right)</h3>
                   <div class="stage1-chips-row">
-                    <span class="attempts-chip">TIME: <strong id="fuseStage1CountdownDigits">01:30</strong></span>
+                    <span class="attempts-chip">TIME: <strong id="fuseStage1CountdownDigits">03:00</strong></span>
                     <span class="attempts-chip">TRIES: <strong id="fuseStage1Attempts">2 / 2</strong></span>
                   </div>
                 </div>
@@ -1196,7 +1196,7 @@
   </div>
 
   <script src="firebase-config.js"></script>
-  <script src="vault-crypto.js?v=4"></script>
-  <script src="detective-desk.js?v=9"></script>
+  <script src="vault-crypto.js?v=5"></script>
+  <script src="detective-desk.js?v=10"></script>
 </body>
 </html>
