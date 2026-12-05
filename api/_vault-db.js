@@ -104,6 +104,7 @@ function buildTeamPayload(body, existing = {}) {
     weighsRemaining: clampInt(body.weighsRemaining ?? existing.weighsRemaining, 0, 2, 2),
     cellDeclareAttemptsLeft: clampInt(body.cellDeclareAttemptsLeft ?? existing.cellDeclareAttemptsLeft, 0, 2, 2),
     fuseLatchAttemptsLeft: clampInt(body.fuseLatchAttemptsLeft ?? existing.fuseLatchAttemptsLeft, 0, 3, 3),
+    fuseStage1Countdown: clampInt(body.fuseStage1Countdown ?? existing.fuseStage1Countdown, 0, 90, 90),
     fuseBoxOpen: Boolean(body.fuseBoxOpen ?? existing.fuseBoxOpen ?? false),
     fuseCountdown: clampInt(body.fuseCountdown ?? existing.fuseCountdown, 0, 60, 60),
     wireCutAttemptsLeft: clampInt(body.wireCutAttemptsLeft ?? existing.wireCutAttemptsLeft, 0, 2, 2),
@@ -121,6 +122,7 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
   const curCellAtt = clampInt(team.cellDeclareAttemptsLeft, 0, 2, 2);
   const curWeighs = clampInt(team.weighsRemaining, 0, 2, 2);
   const curLatchAtt = clampInt(team.fuseLatchAttemptsLeft, 0, 3, 3);
+  const curStage1Secs = clampInt(team.fuseStage1Countdown, 0, 90, 90);
   const curCutAtt = clampInt(team.wireCutAttemptsLeft, 0, 2, 2);
   const curFuseSecs = clampInt(team.fuseCountdown, 0, 60, 60);
 
@@ -134,7 +136,8 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
     riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
     cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
     weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
-    fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && curLatchAtt <= 0 ? 3 : curLatchAtt,
+    fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 3 : curLatchAtt,
+    fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 90 : curStage1Secs,
     wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
     fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
     tabWarnings: 0,

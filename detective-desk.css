@@ -2749,6 +2749,13 @@ button {
   margin-bottom: 10px;
 }
 
+.stage1-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .vault-intro-overlay.is-playing .aic-stroke-a {
   animation: vzStrokeDraw 0.75s cubic-bezier(0.45, 0, 0.25, 1) 0.08s forwards;
 }

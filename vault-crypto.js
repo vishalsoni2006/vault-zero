@@ -96,6 +96,7 @@
     const curCellAtt = clamp(team.cellDeclareAttemptsLeft, 0, 2, 2);
     const curWeighs = clamp(team.weighsRemaining, 0, 2, 2);
     const curLatchAtt = clamp(team.fuseLatchAttemptsLeft, 0, 3, 3);
+    const curStage1Secs = clamp(team.fuseStage1Countdown, 0, 90, 90);
     const curCutAtt = clamp(team.wireCutAttemptsLeft, 0, 2, 2);
     const curFuseSecs = clamp(team.fuseCountdown, 0, 60, 60);
 
@@ -109,7 +110,8 @@
       riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
       cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
       weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
-      fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && curLatchAtt <= 0 ? 3 : curLatchAtt,
+      fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 3 : curLatchAtt,
+      fuseStage1Countdown: cleared < 4 && !fuseBoxOpen && (curLatchAtt <= 0 || curStage1Secs <= 0) ? 90 : curStage1Secs,
       wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
       fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
       tabWarnings: 0,

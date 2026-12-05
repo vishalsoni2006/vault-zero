@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=7">
+  <link rel="stylesheet" href="detective-desk.css?v=8">
 </head>
 <body class="desk-body">
 
@@ -683,16 +683,16 @@
         </div>
 
         <p class="chamber-brief">
-          <strong>Part A (3 Tries):</strong> Read the rules below and match the 4 wire colors from Left to Right.
-          <strong>Part B (60s Timer / 2 Tries):</strong> Cut the one safe wire inside before time runs out.
+          <strong>How to Play Part A (90s Timer &middot; 3 Tries):</strong> Read Riddles I, II, III, and IV below. Each riddle describes a color. Pick those 4 colors in order from Left to Right (Terminal 01 = Riddle I, Terminal 02 = II, Terminal 03 = III, Terminal 04 = IV) and click <strong>Open Wire Box</strong>.<br>
+          <strong>Part B (60s Timer &middot; 2 Cuts):</strong> Once the box opens, cut the 1 safe wire before time runs out.
         </p>
 
         <div class="paid-hints-stack">
           <div class="field-hint-box" id="hintBox4_1" style="display: none;">
-            <strong>COLOR HINT (PAID):</strong> Read Rules I to IV from left to right (Terminals 01 to 04). Match each rule to an everyday color: yellow sulfur, red rust on iron, green old copper, and a clear blue sky.
+            <strong>COLOR HINT (PAID):</strong> Match Riddles I to IV (Left to Right) to everyday things: bright sun &amp; gold (I), flames &amp; danger signs (II), fresh forest leaves (III), and deep ocean water (IV).
           </div>
           <div class="field-hint-box" id="hintBox4_2" style="display: none;">
-            <strong>WIRE HINT (FREE):</strong> Think about how visible light works — warm shades and cool shades sit at opposite ends of frequency and wavelength. Rule out the dangers and decoy in Rules I–III, then match the property described in Rule IV.
+            <strong>WIRE HINT (FREE):</strong> Think about light wavelengths! Across the four colors (Red, Yellow, Green, Blue), wavelengths get shorter as you move from warm colors toward cool colors. Match the shortest-wavelength wire in Part B.
           </div>
           <div class="hint-status-line" id="hintStatus4"></div>
         </div>
@@ -702,22 +702,22 @@
           <!-- STAGE 4A: SEALED JUNCTION BOX -->
           <div class="fuse-box-outer-shell" id="fuseBoxOuterShell">
             <div class="hazard-stripes-bar">
-              <span>HIGH VOLTAGE &middot; 30,000V LOCKDOWN COIL</span>
+              <span>HIGH VOLTAGE &middot; SOLVE IN 90 SECONDS</span>
             </div>
 
             <div class="brass-riddle-plate">
-              <div class="plate-title">THE LAW OF THE FOUR CONDUCTORS</div>
-              <div class="plate-sub">Four conduits feed the lockdown coil. Sever the single harmonic vein &mdash; any other triggers the blast:</div>
+              <div class="plate-title">RIDDLES OF THE FOUR WIRES</div>
+              <div class="plate-sub">Read each riddle carefully. Match Riddles I&ndash;IV to Terminals 01&ndash;04 from Left to Right:</div>
 
               <div class="plate-rules">
-                <div class="p-rule"><strong>I.</strong> The vein of salvation shuns the color of sulfur at the first gate and shares no border with its flame.</div>
-                <div class="p-rule"><strong>II.</strong> The child of rust stands beside sulfur and carries thirty thousand volts of ruin. To touch it is to ignite the chamber.</div>
-                <div class="p-rule"><strong>III.</strong> Third sits pure copper laid bare to air, moisture, and carbon dioxide &mdash; a silent decoy grounding only dead stone between rust and the sky&rsquo;s deepest fold.</div>
-                <div class="p-rule"><strong>IV.</strong> Look to the light at the fourth post: truth bends where frequency is highest, yet wavelength is shortest.</div>
+                <div class="p-rule"><strong>I.</strong> &ldquo;Born where the morning kisses the sky,<br>A golden glow as the sun climbs high.<br>Found in the treasure that kings once knew,<br>What shade am I, hidden from view?&rdquo;</div>
+                <div class="p-rule"><strong>II.</strong> &ldquo;Where hearts beat strong and wild flames rise,<br>My silent warning never lies.<br>In crimson sunsets, I leave my trace,<br>A mark of danger no one should embrace.&rdquo;</div>
+                <div class="p-rule"><strong>III.</strong> &ldquo;After the rain, I dress the land,<br>Through forests deep, my shades expand.<br>Where roots run deep and new leaves grow,<br>I paint the world with a living glow.&rdquo;</div>
+                <div class="p-rule"><strong>IV.</strong> &ldquo;Above the clouds and beneath the sea,<br>Endless horizons belong to me.<br>The deeper you wander, the colder I flow,<br>A shade of silence in the world&rsquo;s great show.&rdquo;</div>
               </div>
 
               <div class="plate-inscription-footer">
-                &ldquo;Trust not the center decoy nor the lines of flame; sever the cold pulse that holds the highest vibration.&rdquo;
+                &ldquo;Pick each color in order (I &rarr; II &rarr; III &rarr; IV) below to unlock the wire box.&rdquo;
               </div>
             </div>
 
@@ -725,9 +725,12 @@
               <div class="console-section-head">
                 <div class="row-between">
                   <h3>Pick the 4 Colors (Left to Right)</h3>
-                  <span class="attempts-chip">TRIES: <strong id="fuseStage1Attempts">3 / 3</strong></span>
+                  <div class="stage1-chips-row">
+                    <span class="attempts-chip">TIME: <strong id="fuseStage1CountdownDigits">01:30</strong></span>
+                    <span class="attempts-chip">TRIES: <strong id="fuseStage1Attempts">3 / 3</strong></span>
+                  </div>
                 </div>
-                <p class="console-sub">Choose a color for each slot, then click Open Wire Box.</p>
+                <p class="console-sub">Click a color button under Terminal 01 (Riddle I) through Terminal 04 (Riddle IV), then click Open Wire Box.</p>
               </div>
 
               <div class="color-dropdowns-row">
@@ -802,11 +805,11 @@
             </div>
 
             <div class="plaque-drawer" id="plaqueDrawer" style="display: none;">
-              <p><strong>I.</strong> Shuns Sulfur at gate 1 and its neighbor. &nbsp;|&nbsp; <strong>II.</strong> Child of Rust carries 30,000V beside it. &nbsp;|&nbsp; <strong>III.</strong> Third sits copper exposed to air, moisture, and carbon dioxide (silent decoy). &nbsp;|&nbsp; <strong>IV.</strong> Fourth post holds highest frequency, shortest wavelength.</p>
+              <p><strong>WIRE RULE (PART B):</strong> Only one wire carries the highest frequency and shortest wavelength in visible light. Avoid the other wires and cut the single safe wire before time runs out.</p>
             </div>
 
             <div class="field-hint-box free-wire-hint-inline" id="wire4bFreeHint">
-              <strong>FREE HINT (PART B):</strong> Think about how visible light works — warm shades and cool shades sit at opposite ends of frequency and wavelength. Eliminate the dangers and decoy in Rules I–III, then match the property in Rule IV.
+              <strong>FREE HINT (PART B):</strong> Think about <strong>wavelength</strong> in visible light! Across the four wire colors (Red, Yellow, Green, Blue), wavelengths get shorter as you move from warm colors toward cool colors. Look closely at which end has the shortest wavelength before you cut.
             </div>
 
             <div class="wires-terminal-bay">
@@ -1193,7 +1196,7 @@
   </div>
 
   <script src="firebase-config.js"></script>
-  <script src="vault-crypto.js?v=2"></script>
-  <script src="detective-desk.js?v=7"></script>
+  <script src="vault-crypto.js?v=3"></script>
+  <script src="detective-desk.js?v=8"></script>
 </body>
 </html>

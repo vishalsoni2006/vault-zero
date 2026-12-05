@@ -62,9 +62,9 @@
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="6" width="22" height="28" rx="2"/><path d="M21 11l-5 9h6l-3 9"/></svg>',
-      background: 'Final challenge with two parts: match the 4 wire colors (3 tries), then cut the one safe wire before the 60-second timer ends (2 cuts).',
-      override: 'Part A: Match each slot color from Left to Right using the rules. Part B: Click the safe wire to cut it. Wrong cuts take away 15 seconds.',
-      clue: 'Match the rules to Terminals 01–04 from left to right and check which color has the highest light frequency.'
+      background: 'Final challenge with two parts: Part A gives 90 seconds & 3 tries to match the 4 wire colors; Part B gives 60 seconds & 2 cuts to cut the safe wire.',
+      override: 'Part A: Match Riddles I–IV to Terminals 01–04 from Left to Right. Part B: Use the wavelength rule/hint to cut the safe wire.',
+      clue: 'Solve Riddles I–IV from Left to Right first, then compare light wavelengths in Part B.'
     }
   };
 
@@ -144,10 +144,12 @@
     cellDeclareAttemptsLeft: 2,
     cellFound: false,
 
-    // Level 4: Fuse Box Defusal (3 latch attempts, 60s timer, 2 wire-cut tries)
+    // Level 4: Fuse Box Defusal (Part A: 90s / 3 tries; Part B: 60s / 2 wire cuts)
     assignedColors: { 1: '', 2: '', 3: '', 4: '' },
     correctColors: ['YELLOW', 'RED', 'GREEN', 'BLUE'],
     fuseLatchAttemptsLeft: 3,
+    fuseStage1Countdown: 90,
+    fuseStage1TimerInterval: null,
     fuseBoxOpen: false,
     fuseCountdown: 60,
     fuseTimerInterval: null,
@@ -261,6 +263,7 @@
       weighsRemaining: State.weighsRemaining,
       cellDeclareAttemptsLeft: State.cellDeclareAttemptsLeft,
       fuseLatchAttemptsLeft: State.fuseLatchAttemptsLeft,
+      fuseStage1Countdown: State.fuseStage1Countdown,
       fuseBoxOpen: State.fuseBoxOpen,
       fuseCountdown: State.fuseCountdown,
       wireCutAttemptsLeft: State.wireCutAttemptsLeft,
@@ -729,6 +732,8 @@
   function resetConsoleToLevelOne() {
     State.gameEndedForTeam = false;
     State.proctorAckPending = false;
+    clearInterval(State.fuseStage1TimerInterval);
+    State.fuseStage1TimerInterval = null;
     clearInterval(State.fuseTimerInterval);
     State.fuseTimerInterval = null;
     const waitEl = document.getElementById('endGameWaitOverlay');
@@ -754,9 +759,11 @@
     State.cellDeclareAttemptsLeft = 2;
     State.fuseBoxOpen = false;
     State.fuseLatchAttemptsLeft = 3;
+    State.fuseStage1Countdown = 90;
     State.fuseCountdown = 60;
     State.wireCut = false;
     State.wireCutAttemptsLeft = 2;
+    renderFuseStage1Countdown();
 
     for (let i = 1; i <= 4; i++) {
       const key = `seal${i}`;
@@ -884,6 +891,11 @@
     const latchEl = document.getElementById('fuseStage1Attempts');
     if (latchEl) latchEl.textContent = `${State.fuseLatchAttemptsLeft} / 3`;
 
+    if (typeof data.fuseStage1Countdown === 'number') {
+      State.fuseStage1Countdown = Math.max(0, Math.min(90, data.fuseStage1Countdown));
+    }
+    renderFuseStage1Countdown();
+
     if (typeof data.wireCutAttemptsLeft === 'number') {
       State.wireCutAttemptsLeft = Math.max(0, Math.min(2, data.wireCutAttemptsLeft));
     }
@@ -947,7 +959,7 @@
       (State.attemptsLeft <= 0 && !State.safeCracked) ||
       (State.riddleAttemptsLeft <= 0 && !State.riddleSolved) ||
       (State.cellDeclareAttemptsLeft <= 0 && !State.cellFound) ||
-      (State.fuseLatchAttemptsLeft <= 0 && !State.fuseBoxOpen) ||
+      ((State.fuseLatchAttemptsLeft <= 0 || State.fuseStage1Countdown <= 0) && !State.fuseBoxOpen) ||
       (State.wireCutAttemptsLeft <= 0 && !State.wireCut);
 
     if (
@@ -1275,10 +1287,12 @@
     resetConsoleToLevelOne();
     updateAccountHud();
     clearInterval(State.timerInterval);
+    clearInterval(State.fuseStage1TimerInterval);
     clearInterval(State.fuseTimerInterval);
     clearTimeout(State.pollTimeout);
     clearTimeout(State.syncTimer);
     State.timerInterval = null;
+    State.fuseStage1TimerInterval = null;
     State.fuseTimerInterval = null;
 
     if (typeof document !== 'undefined' && isDocumentFullscreen() && typeof document.exitFullscreen === 'function') {
@@ -1395,6 +1409,9 @@
     } else if (State.teamEntered && !State.timerInterval && !State.gameEndedForTeam) {
       startEscapeClock();
       upsertTeamRecord('ACTIVE', 'Game started — Station I active', true);
+      if (State.currentLevel === 4 && !State.fuseBoxOpen && !State.fuseStage1TimerInterval) {
+        startFuseStage1Countdown(State.fuseStage1Countdown);
+      }
     }
   }
 
@@ -1804,6 +1821,9 @@
       return;
     }
     setActiveStationTab(lvl);
+    if (lvl === 4 && !State.fuseBoxOpen && !State.fuseStage1TimerInterval && !State.gameEndedForTeam) {
+      startFuseStage1Countdown(State.fuseStage1Countdown);
+    }
   };
 
   function syncHintLockStates() {
@@ -1990,6 +2010,7 @@
     State.endedAtMs = Date.now();
     State.proctorAckPending = false;
     clearInterval(State.timerInterval);
+    clearInterval(State.fuseStage1TimerInterval);
     clearInterval(State.fuseTimerInterval);
 
     const fsGate = document.getElementById('fullscreenGateOverlay');
@@ -2626,6 +2647,8 @@
 
     if (mismatches === 0) {
       State.fuseBoxOpen = true;
+      clearInterval(State.fuseStage1TimerInterval);
+      State.fuseStage1TimerInterval = null;
       playVaultSfx('unlock');
       setInlineMessage('fuseStage1Feedback', 'Correct colors! Opening wire box...', 'ok');
 
@@ -2641,6 +2664,7 @@
       document.getElementById('fuseStage1Attempts').textContent = `${State.fuseLatchAttemptsLeft} / 3`;
 
       if (State.fuseLatchAttemptsLeft <= 0) {
+        clearInterval(State.fuseStage1TimerInterval);
         setInlineMessage('fuseStage1Feedback', 'Out of tries — wire box locked.', 'err');
         finishTeamRun('FAILED', 'Level 4: Wrong colors 3 times');
       } else {
@@ -2654,6 +2678,33 @@
       }
     }
   };
+
+  function startFuseStage1Countdown(initialSeconds) {
+    clearInterval(State.fuseStage1TimerInterval);
+    State.fuseStage1Countdown = (typeof initialSeconds === 'number' && initialSeconds > 0 && initialSeconds <= 90)
+      ? Math.round(initialSeconds)
+      : 90;
+    renderFuseStage1Countdown();
+
+    State.fuseStage1TimerInterval = setInterval(() => {
+      if (State.gameEndedForTeam || State.fuseBoxOpen || State.hostLocked || !State.teamEntered) return;
+      State.fuseStage1Countdown--;
+      renderFuseStage1Countdown();
+
+      if (State.fuseStage1Countdown <= 0) {
+        clearInterval(State.fuseStage1TimerInterval);
+        State.fuseStage1TimerInterval = null;
+        playVaultSfx('error');
+        setInlineMessage('fuseStage1Feedback', 'Time is up — wire box locked.', 'err');
+        finishTeamRun('FAILED', 'Level 4A: 90-second timer ran out');
+      }
+    }, 1000);
+  }
+
+  function renderFuseStage1Countdown() {
+    const el = document.getElementById('fuseStage1CountdownDigits');
+    if (el) el.textContent = formatDuration(Math.max(0, State.fuseStage1Countdown));
+  }
 
   window.togglePlaqueDrawer = function () {
     const drawer = document.getElementById('plaqueDrawer');
