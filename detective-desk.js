@@ -95,6 +95,12 @@
     proctorAckPending: false,
     eventEndedRemote: false,
     lastSubmittedEntry: null,
+    soundEnabled: true,
+    introActive: false,
+    introAutoCloseTimer: null,
+    audioCtx: null,
+    introAudioNodes: [],
+    introTimers: [],
     cachedTeams: [],
     lbPage: 1,
     waitPage: 1,
@@ -1454,8 +1460,303 @@
     if (!enteredPreview) {
       evaluateHostLock();
     }
+    State.soundEnabled = true;
+    installGlobalAudioUnlock();
+    if (enteredPreview) {
+      const introEl = document.getElementById('vaultIntroOverlay');
+      if (introEl) introEl.classList.add('is-hidden');
+      State.introActive = false;
+    } else {
+      startVaultIntro();
+    }
     window.refreshLeaderboardFromServer();
   }
+
+  // ==========================================
+  // AUDIO SYNTHESIZER (ALWAYS ON) & INTRO
+  // ==========================================
+  function ensureVaultAudioCtx(tryResume) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!State.audioCtx) {
+        State.audioCtx = new AudioCtx();
+      }
+      if (tryResume && State.audioCtx.state === 'suspended') {
+        State.audioCtx.resume().catch(() => {});
+      }
+      return State.audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function installGlobalAudioUnlock() {
+    const unlock = () => {
+      const ctx = ensureVaultAudioCtx(true);
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          if (State.introActive && State.introAudioNodes.length === 0) {
+            playIntroSoundscape();
+          }
+        }).catch(() => {});
+      }
+    };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock, { passive: true });
+  }
+
+  function stopIntroAudio(fadeOut) {
+    if (Array.isArray(State.introTimers)) {
+      State.introTimers.forEach((id) => clearTimeout(id));
+    }
+    State.introTimers = [];
+
+    const nodes = State.introAudioNodes || [];
+    State.introAudioNodes = [];
+    const ctx = State.audioCtx;
+    const now = ctx ? ctx.currentTime : 0;
+
+    nodes.forEach((node) => {
+      try {
+        if (fadeOut && node.gain && ctx) {
+          node.gain.cancelScheduledValues(now);
+          node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
+          node.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+        }
+        if (node.stop) {
+          node.stop(fadeOut && ctx ? now + 0.28 : 0);
+        }
+      } catch (_) {}
+    });
+  }
+
+  function playVaultSfx(kind) {
+    const ctx = ensureVaultAudioCtx(true);
+    if (!ctx || ctx.state === 'suspended') return;
+
+    const now = ctx.currentTime;
+    try {
+      if (kind === 'click') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.04);
+        g.gain.setValueAtTime(0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } else if (kind === 'tumbler') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.07);
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (kind === 'hint') {
+        [659.25, 880].forEach((freq, i) => {
+          const t = now + i * 0.09;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.08, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.26);
+        });
+      } else if (kind === 'unlock') {
+        [293.66, 369.99, 440, 587.33].forEach((freq, i) => {
+          const t = now + i * 0.085;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.1, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.58);
+        });
+      } else if (kind === 'error') {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(98, now + 0.19);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.connect(filter).connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      }
+    } catch (_) {}
+  }
+
+  function playIntroSoundscape() {
+    const ctx = ensureVaultAudioCtx(true);
+    if (!ctx || ctx.state === 'suspended') return false;
+
+    stopIntroAudio(false);
+    const now = ctx.currentTime;
+    const tracked = [];
+
+    try {
+      // Continuous warm chamber drone (Act 1 + Act 2: 0.0s -> 7.0s)
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.001, now);
+      masterGain.gain.linearRampToValueAtTime(0.14, now + 0.6);
+      masterGain.gain.setValueAtTime(0.14, now + 5.7);
+      masterGain.gain.exponentialRampToValueAtTime(0.0005, now + 7.1);
+      masterGain.connect(ctx.destination);
+      tracked.push({ gain: masterGain });
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(180, now);
+      lowpass.frequency.linearRampToValueAtTime(440, now + 3.2);
+      lowpass.frequency.linearRampToValueAtTime(520, now + 5.0);
+      lowpass.frequency.linearRampToValueAtTime(220, now + 7.0);
+      lowpass.connect(masterGain);
+
+      [55, 110].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        const subG = ctx.createGain();
+        subG.gain.setValueAtTime(idx === 0 ? 0.55 : 0.28, now);
+        osc.connect(subG).connect(lowpass);
+        osc.start(now);
+        osc.stop(now + 7.2);
+        tracked.push(osc);
+      });
+
+      // ACT 1: A.I. CLUB crystalline chime + frame lock (0.25s -> 1.9s)
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const t = now + 0.25 + i * 0.18;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.07, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 1.15);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 1.2);
+        tracked.push(osc, { gain: g });
+      });
+
+      // ACT 2: VAULT ZERO stroke shimmer (3.25s -> 4.65s)
+      const shimmer = ctx.createOscillator();
+      const shimFilter = ctx.createBiquadFilter();
+      const shimGain = ctx.createGain();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(329.63, now + 3.25);
+      shimmer.frequency.exponentialRampToValueAtTime(659.25, now + 4.45);
+      shimFilter.type = 'bandpass';
+      shimFilter.frequency.setValueAtTime(750, now + 3.25);
+      shimGain.gain.setValueAtTime(0.001, now + 3.25);
+      shimGain.gain.linearRampToValueAtTime(0.07, now + 3.8);
+      shimGain.gain.exponentialRampToValueAtTime(0.0005, now + 4.75);
+      shimmer.connect(shimFilter).connect(shimGain).connect(ctx.destination);
+      shimmer.start(now + 3.25);
+      shimmer.stop(now + 4.8);
+      tracked.push(shimmer, { gain: shimGain });
+
+      // Mechanical lock clicks (Act 1 crest 1.35s, Act 2 ring/crest lock 4.1s & 4.5s)
+      [1.35, 4.1, 4.5].forEach((delaySec) => {
+        const t = now + delaySec;
+        const clickOsc = ctx.createOscillator();
+        const clickG = ctx.createGain();
+        clickOsc.type = 'triangle';
+        clickOsc.frequency.setValueAtTime(160, t);
+        clickOsc.frequency.exponentialRampToValueAtTime(52, t + 0.08);
+        clickG.gain.setValueAtTime(0.2, t);
+        clickG.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        clickOsc.connect(clickG).connect(ctx.destination);
+        clickOsc.start(t);
+        clickOsc.stop(t + 0.12);
+        tracked.push(clickOsc, { gain: clickG });
+      });
+
+      // Brass chord swell on VAULT ZERO title reveal (4.9s)
+      const chordFilter = ctx.createBiquadFilter();
+      chordFilter.type = 'lowpass';
+      chordFilter.frequency.setValueAtTime(920, now + 4.9);
+      chordFilter.frequency.exponentialRampToValueAtTime(360, now + 6.9);
+
+      const chordGain = ctx.createGain();
+      chordGain.gain.setValueAtTime(0.001, now + 4.9);
+      chordGain.gain.linearRampToValueAtTime(0.11, now + 5.25);
+      chordGain.gain.exponentialRampToValueAtTime(0.0005, now + 7.1);
+      chordFilter.connect(chordGain).connect(ctx.destination);
+      tracked.push({ gain: chordGain });
+
+      [146.83, 220, 293.66, 369.99].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + 4.9);
+        osc.connect(chordFilter);
+        osc.start(now + 4.9);
+        osc.stop(now + 7.15);
+        tracked.push(osc);
+      });
+
+      State.introAudioNodes = tracked;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function startVaultIntro() {
+    const overlay = document.getElementById('vaultIntroOverlay');
+    if (!overlay) return;
+
+    clearTimeout(State.introAutoCloseTimer);
+    stopIntroAudio(false);
+
+    State.introActive = true;
+    overlay.classList.remove('is-hidden');
+    overlay.classList.remove('is-playing');
+    void overlay.offsetWidth;
+    overlay.classList.add('is-playing');
+
+    playIntroSoundscape();
+
+    State.introAutoCloseTimer = setTimeout(() => {
+      window.skipVaultIntro();
+    }, 7400);
+  }
+
+  window.skipVaultIntro = function () {
+    const overlay = document.getElementById('vaultIntroOverlay');
+    clearTimeout(State.introAutoCloseTimer);
+    State.introAutoCloseTimer = null;
+    State.introActive = false;
+    stopIntroAudio(true);
+
+    if (overlay) {
+      overlay.classList.add('is-hidden');
+    }
+    const entryOverlay = document.getElementById('teamEntryOverlay');
+    const nameInput = document.getElementById('teamNameInput');
+    if (entryOverlay && entryOverlay.style.display !== 'none' && nameInput) {
+      setTimeout(() => nameInput.focus(), 220);
+    }
+  };
 
   function startEscapeClock() {
     clearInterval(State.timerInterval);
@@ -1518,6 +1819,7 @@
   updateAccountHud();
 
     if (box) box.style.display = 'block';
+    playVaultSfx('hint');
     if (btn) {
       btn.classList.add('owned');
       btn.textContent = level === 4
@@ -1879,6 +2181,7 @@
   // ==========================================
   window.pressSafeDigit = function (d) {
     if (!isConsolePlayable() || State.safeCracked || State.currentDigits.length >= 4) return;
+    playVaultSfx('click');
     State.currentDigits.push(d);
     renderSafeSlots();
   };
@@ -1965,6 +2268,7 @@
 
     if (greens === 4) {
       State.safeCracked = true;
+      playVaultSfx('unlock');
       document.getElementById('vaultDoor').classList.add('unlocked');
       markSealCleared(1, '01. Airlock Crypt-Lock');
       setInlineMessage('safeFeedbackLine', 'Code accepted. Airlock bolts retracted.', 'ok');
@@ -1972,6 +2276,7 @@
       document.getElementById('safeUnlockedMemo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
       State.attemptsLeft--;
+      playVaultSfx('error');
       document.getElementById('safeAttemptsRemaining').textContent = `${State.attemptsLeft} / 6`;
 
       if (State.attemptsLeft <= 0) {
@@ -1989,6 +2294,7 @@
   };
 
   window.addEventListener('keydown', (e) => {
+    if (State.introActive) return;
     if (!isConsolePlayable() || State.currentLevel !== 1 || State.safeCracked) return;
     if (document.getElementById('hostStandbyOverlay').style.display !== 'none') return;
     if (document.getElementById('teamEntryOverlay').style.display !== 'none') return;
@@ -2015,6 +2321,7 @@
 
     State.tumblerIndices[idx] = (State.tumblerIndices[idx] + direction + list.length) % list.length;
     document.getElementById(`dialVal${num}`).textContent = list[State.tumblerIndices[idx]];
+    playVaultSfx('tumbler');
   };
 
   window.verifyRiddleTumblers = function () {
@@ -2031,12 +2338,14 @@
 
     if (wrongCount === 0) {
       State.riddleSolved = true;
+      playVaultSfx('unlock');
       markSealCleared(2, '02. Three Ephemera');
       setInlineMessage('riddleFeedback', 'All three tumblers seated cleanly. Gate unlocked.', 'ok');
       document.getElementById('lvl2UnlockedDossier').style.display = 'flex';
       document.getElementById('lvl2UnlockedDossier').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
       State.riddleAttemptsLeft--;
+      playVaultSfx('error');
       document.getElementById('riddleAttemptsRemaining').textContent = `${State.riddleAttemptsLeft} / 4`;
 
       if (State.riddleAttemptsLeft <= 0) {
@@ -2147,6 +2456,7 @@
       return;
     }
     const beam = document.getElementById('scaleBeamGroup');
+    playVaultSfx('tumbler');
     let verdictText = 'Balanced (equal mass)';
 
     if (leftWeight > rightWeight) {
@@ -2185,12 +2495,14 @@
 
     if (selected === State.heavyCell) {
       State.cellFound = true;
+      playVaultSfx('unlock');
       markSealCleared(3, '03. Plasma Cell C');
       setInlineMessage('scaleDeclareMsg', 'Cell C accepted. Generator bus online.', 'ok');
       document.getElementById('lvl3UnlockedDossier').style.display = 'flex';
       document.getElementById('lvl3UnlockedDossier').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
       State.cellDeclareAttemptsLeft--;
+      playVaultSfx('error');
       document.getElementById('scaleDeclareAttempts').textContent = `${State.cellDeclareAttemptsLeft} / 2`;
 
       if (State.cellDeclareAttemptsLeft <= 0) {
@@ -2254,6 +2566,7 @@
 
     if (mismatches === 0) {
       State.fuseBoxOpen = true;
+      playVaultSfx('unlock');
       setInlineMessage('fuseStage1Feedback', 'Latches released. Opening live junction housing...', 'ok');
 
       setTimeout(() => {
@@ -2264,6 +2577,7 @@
       }, 550);
     } else {
       State.fuseLatchAttemptsLeft--;
+      playVaultSfx('error');
       document.getElementById('fuseStage1Attempts').textContent = `${State.fuseLatchAttemptsLeft} / 3`;
 
       if (State.fuseLatchAttemptsLeft <= 0) {
@@ -2315,6 +2629,7 @@
 
     if (slotNum === 4) {
       State.wireCut = true;
+      playVaultSfx('unlock');
       clearInterval(State.fuseTimerInterval);
 
       document.getElementById('cable4').classList.add('severed');
@@ -2334,6 +2649,7 @@
       }, 750);
     } else {
       State.wireCutAttemptsLeft--;
+      playVaultSfx('error');
       document.getElementById('wireCutAttempts').textContent = `${State.wireCutAttemptsLeft} / 2`;
       State.fuseCountdown = Math.max(0, State.fuseCountdown - 15);
       renderFuseCountdown();

@@ -7,9 +7,106 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css">
+  <link rel="stylesheet" href="detective-desk.css?v=3">
 </head>
 <body class="desk-body">
+
+  <!-- Opening Sequence Overlay: Act 1 (A.I. Club) -> Act 2 (Vault Zero) -->
+  <div class="vault-intro-overlay" id="vaultIntroOverlay" role="dialog" aria-modal="true" aria-label="Vault Zero Introduction">
+    <div class="vault-intro-atmosphere" aria-hidden="true"></div>
+    <div class="vault-intro-sweep" aria-hidden="true"></div>
+
+    <!-- ACT 1: A.I. CLUB LOGO -->
+    <div class="vault-intro-stage vault-intro-act1" aria-hidden="true">
+      <div class="vault-intro-crest-wrap">
+        <div class="vault-intro-aura aic-aura"></div>
+        <div class="vault-intro-crest-card aic-crest-card">
+          <svg class="vault-intro-svg aic-svg" viewBox="0 0 140 140" width="128" height="128" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="aicLeftArcGrad" x1="20" y1="20" x2="70" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0284c7"/>
+              </linearGradient>
+              <linearGradient id="aicRightArcGrad" x1="70" y1="20" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#ea580c"/>
+              </linearGradient>
+              <filter id="aicGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Split A.I. Club Orbital Arcs -->
+            <path class="aic-arc-left" d="M67 20 A50 50 0 0 0 67 120" stroke="url(#aicLeftArcGrad)" stroke-width="5.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <path class="aic-arc-right" d="M73 20 A50 50 0 0 1 73 120" stroke="url(#aicRightArcGrad)" stroke-width="5.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+
+            <!-- A.I. Club Monogram (Centered Stylized A / I / C) -->
+            <path class="aic-stroke-a" d="M41 90 L57 48 L57 90 M47 76 H57" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#aicGlow)"/>
+            <path class="aic-stroke-i" d="M69 48 L69 90" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <path class="aic-stroke-c" d="M98 52 C80 50, 80 88, 98 86" stroke="url(#aicRightArcGrad)" stroke-width="4.2" stroke-linecap="round" pathLength="100" filter="url(#aicGlow)"/>
+            <circle class="aic-spark" cx="69" cy="39" r="3.4" fill="#fbbf24" filter="url(#aicGlow)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="vault-intro-copy">
+        <h2 class="aic-intro-title">A.I. CLUB</h2>
+        <p class="aic-intro-sub">PRESENTS</p>
+      </div>
+    </div>
+
+    <!-- ACT 2: VAULT ZERO SEAL -->
+    <div class="vault-intro-stage vault-intro-act2" id="vaultIntroStage">
+      <div class="vault-intro-crest-wrap">
+        <div class="vault-intro-aura" aria-hidden="true"></div>
+        <div class="vault-intro-crest-card vz-crest-card">
+          <svg class="vault-intro-svg" viewBox="0 0 140 140" width="126" height="126" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="vzBrassGrad" x1="15" y1="15" x2="125" y2="125" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f3d68a"/>
+                <stop offset="50%" stop-color="#c9a24d"/>
+                <stop offset="100%" stop-color="#8a6d3b"/>
+              </linearGradient>
+              <linearGradient id="vzEmberGrad" x1="20" y1="20" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffcf70"/>
+                <stop offset="55%" stop-color="#e6a23c"/>
+                <stop offset="100%" stop-color="#c9453b"/>
+              </linearGradient>
+              <filter id="vzGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="2.6" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer orbital ring segments -->
+            <circle class="vz-ring-outer" cx="70" cy="70" r="56" stroke="url(#vzBrassGrad)" stroke-width="2.5" stroke-linecap="round" pathLength="100" filter="url(#vzGlow)"/>
+            <circle class="vz-ring-inner" cx="70" cy="70" r="46" stroke="url(#vzEmberGrad)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="18 8" pathLength="100"/>
+
+            <!-- Cardinal precision ticks -->
+            <path class="vz-ticks" d="M70 9v7M70 124v7M9 70h7M124 70h7" stroke="#c9a24d" stroke-width="2" stroke-linecap="round" pathLength="100"/>
+
+            <!-- Geometric Vault Zero Monogram / Seal -->
+            <path class="vz-glyph-left" d="M44 48 L59 91 L71 57" stroke="#ebe1cb" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#vzGlow)"/>
+            <path class="vz-glyph-right" d="M72 48 H94 L72 91 H95" stroke="url(#vzEmberGrad)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" pathLength="100" filter="url(#vzGlow)"/>
+            <circle class="vz-ember-node" cx="70" cy="33" r="3.4" fill="#ffcf70" filter="url(#vzGlow)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="vault-intro-copy">
+        <span class="vault-intro-kicker">SUB-LEVEL 04 &middot; CONTAINMENT PROTOCOL</span>
+        <h2 class="vault-intro-title">VAULT ZERO</h2>
+        <p class="vault-intro-tagline">DEDUCE &middot; OVERRIDE &middot; ESCAPE</p>
+      </div>
+    </div>
+  </div>
 
   <!-- Warm Overhead Desk Lamp Pool -->
   <div class="lamp-light-cone" aria-hidden="true"></div>
@@ -1078,6 +1175,6 @@
 
   <script src="firebase-config.js"></script>
   <script src="vault-crypto.js"></script>
-  <script src="detective-desk.js"></script>
+  <script src="detective-desk.js?v=3"></script>
 </body>
 </html>
