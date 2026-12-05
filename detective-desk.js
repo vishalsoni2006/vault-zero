@@ -117,6 +117,7 @@
     elapsedSeconds: 0,
     timerInterval: null,
     gameEndedForTeam: false,
+    endedAtMs: 0,
 
     // Level 1: Airlock Safe (6 attempts)
     safeCode: ['5', '8', '2', '4'],
@@ -487,6 +488,20 @@
     State.cachedTeams = mergeTeamList(remoteTeams);
     updateSyncIndicators();
 
+    // Auto-resume if Admin granted this team another chance while on Waiting Hall
+    if (State.teamEntered && State.gameEndedForTeam && !State.isAdminPreview && Array.isArray(remoteTeams)) {
+      const myRemote = remoteTeams.find((r) => r && r.teamId === State.teamId);
+      if (
+        myRemote &&
+        myRemote.status === 'ACTIVE' &&
+        Number(myRemote.updatedAt || 0) > Number(State.endedAtMs || 0) &&
+        State.remoteGameStatus !== 'ENDED'
+      ) {
+        activateAuthenticatedTeam(myRemote);
+        return;
+      }
+    }
+
     if (document.getElementById('liveLeaderboardModalOverlay').style.display === 'flex') {
       renderLiveLeaderboard();
     }
@@ -712,6 +727,13 @@
   }
 
   function resetConsoleToLevelOne() {
+    State.gameEndedForTeam = false;
+    State.proctorAckPending = false;
+    clearInterval(State.fuseTimerInterval);
+    State.fuseTimerInterval = null;
+    const waitEl = document.getElementById('endGameWaitOverlay');
+    if (waitEl) waitEl.style.display = 'none';
+
     State.currentLevel = 1;
     State.maxUnlockedLevel = 1;
     State.sealsCleared = 0;
@@ -799,6 +821,7 @@
     const cutEl = document.getElementById('wireCutAttempts');
     if (cutEl) cutEl.textContent = '2 / 2';
 
+    syncHintLockStates();
     setActiveStationTab(1);
   }
 
@@ -879,9 +902,10 @@
       const inner = document.getElementById('fuseBoxInnerChamber');
       if (outer) outer.style.display = 'none';
       if (inner) inner.style.display = 'flex';
-      startFuseCountdown();
+      startFuseCountdown(State.fuseCountdown);
     }
 
+    syncHintLockStates();
     const sealsEl = document.getElementById('sealsCountDisplay');
     if (sealsEl) sealsEl.textContent = `${State.sealsCleared} / 4`;
     const clockEl = document.getElementById('escapeClockDisplay');
@@ -935,6 +959,7 @@
       State.remoteGameStatus === 'ENDED'
     ) {
       State.gameEndedForTeam = true;
+      State.endedAtMs = Number(teamData.updatedAt || Date.now());
       clearInterval(State.timerInterval);
       clearInterval(State.fuseTimerInterval);
       const endStatus = (savedStatus === 'ACTIVE')
@@ -1781,6 +1806,21 @@
     setActiveStationTab(lvl);
   };
 
+  function syncHintLockStates() {
+    for (let lvl = 1; lvl <= 4; lvl++) {
+      const hasFirst = State.purchasedHints.has(`${lvl}_1`);
+      const hasSecond = State.purchasedHints.has(`${lvl}_2`);
+      const btn2 = document.getElementById(`btnHint${lvl}_2`);
+      if (!btn2) continue;
+      const unlocked = hasFirst || hasSecond;
+      btn2.disabled = !unlocked;
+      btn2.classList.toggle('locked-hint', !unlocked);
+      btn2.title = unlocked
+        ? ''
+        : (lvl === 4 ? 'Take Color Hint first to unlock' : 'Take Hint 1 first to unlock');
+    }
+  }
+
   window.purchaseHint = function (level, hintNum) {
     if (!isConsolePlayable()) return;
     if (level > State.maxUnlockedLevel) return;
@@ -1798,6 +1838,15 @@
       return;
     }
 
+    if (hintNum === 2 && !State.purchasedHints.has(`${level}_1`)) {
+      setInlineMessage(
+        statusId,
+        `Take ${level === 4 ? 'Color Hint' : 'Hint 1'} first to unlock this hint.`,
+        'warn'
+      );
+      return;
+    }
+
     if (!isFree && State.points < cost) {
       setInlineMessage(statusId, `Not enough points (need ${cost} PTS, you have ${State.points} PTS).`, 'err');
       return;
@@ -1808,6 +1857,7 @@
       State.hintsPaidCount++;
     }
     State.purchasedHints.add(key);
+    syncHintLockStates();
     // Proctor listeners: fullscreen enforcement & tab-switch detection
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
@@ -1937,6 +1987,7 @@
   function finishTeamRun(outcome, reason) {
     if (State.gameEndedForTeam) return;
     State.gameEndedForTeam = true;
+    State.endedAtMs = Date.now();
     State.proctorAckPending = false;
     clearInterval(State.timerInterval);
     clearInterval(State.fuseTimerInterval);
@@ -2610,9 +2661,11 @@
     drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
   };
 
-  function startFuseCountdown() {
+  function startFuseCountdown(initialSeconds) {
     clearInterval(State.fuseTimerInterval);
-    State.fuseCountdown = 60;
+    State.fuseCountdown = (typeof initialSeconds === 'number' && initialSeconds > 0 && initialSeconds <= 60)
+      ? Math.round(initialSeconds)
+      : 60;
     renderFuseCountdown();
 
     State.fuseTimerInterval = setInterval(() => {

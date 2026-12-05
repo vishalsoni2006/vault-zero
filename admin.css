@@ -570,6 +570,23 @@ button:disabled {
   border-color: var(--red);
 }
 
+.row-revive-btn {
+  background: rgba(107, 196, 129, 0.14);
+  border: 1px solid rgba(107, 196, 129, 0.55);
+  color: var(--green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.row-revive-btn:hover {
+  background: rgba(107, 196, 129, 0.25);
+  border-color: var(--green);
+}
+
 .pagination-bar {
   display: flex;
   align-items: center;

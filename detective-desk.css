@@ -1788,6 +1788,23 @@ button {
   color: #7cc991;
 }
 
+.hint-buy-btn.locked-hint,
+.hint-buy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.hint-buy-btn.locked-hint::before {
+  content: "\1F512 ";
+  font-size: 9.5px;
+}
+
+.hint-buy-btn.locked-hint:hover,
+.hint-buy-btn:disabled:hover {
+  background: rgba(201, 162, 77, 0.1);
+}
+
 .paid-hints-stack {
   display: flex;
   flex-direction: column;

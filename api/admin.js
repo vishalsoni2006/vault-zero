@@ -13,6 +13,7 @@ const {
   sha256Hex,
   timingSafeHexEqual,
   normalizeGameState,
+  buildRevivedTeamPayload,
   sortRecords,
   loadAdminRecord,
   signAdminToken,
@@ -265,6 +266,32 @@ module.exports = async function handler(req, res) {
       });
       const snapshot = await fetchFullSnapshot(baseUrl);
       return res.status(200).json({ ok: true, message: `Team ${team.teamName} force-submitted.`, ...snapshot });
+    }
+
+    if (action === 'reviveTeam') {
+      const teamId = sanitizeId(body.teamId);
+      if (!teamId) return res.status(400).json({ ok: false, error: 'Missing teamId.' });
+      const teamUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
+      const tRes = await fetch(teamUrl);
+      const team = tRes.ok ? await tRes.json() : null;
+      if (!team) return res.status(404).json({ ok: false, error: 'Team not found.' });
+
+      if (team.status === 'ACTIVE' || team.status === 'ESCAPED') {
+        return res.status(400).json({ ok: false, error: 'Only Failed, Surrendered, or Closed teams can be revived.' });
+      }
+
+      const revived = buildRevivedTeamPayload(team, Date.now());
+      await fetch(teamUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(revived)
+      });
+      const snapshot = await fetchFullSnapshot(baseUrl);
+      return res.status(200).json({
+        ok: true,
+        message: `Gave ${team.teamName} another chance from Level ${revived.maxUnlockedLevel}.`,
+        ...snapshot
+      });
     }
 
     if (action === 'deleteTeam') {

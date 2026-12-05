@@ -188,6 +188,28 @@
       });
       return { ok: true, status: 200, data: { ok: true, message: 'Team closed.', ...(await fetchDirectSnapshot(baseUrl)) } };
     }
+    if (action === 'reviveTeam') {
+      const team = cur.teams.find((t) => t.teamId === payload.teamId);
+      if (!team) return { ok: false, status: 404, data: { error: 'Team not found.' } };
+      if (team.status === 'ACTIVE' || team.status === 'ESCAPED') {
+        return { ok: false, status: 400, data: { error: 'Only Failed, Surrendered, or Closed teams can be revived.' } };
+      }
+      const revived = window.VaultCrypto.buildRevivedTeamPayload(team, now);
+      await fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(team.teamId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(revived)
+      });
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          ok: true,
+          message: `Gave ${team.teamName} another chance from Level ${revived.maxUnlockedLevel}.`,
+          ...(await fetchDirectSnapshot(baseUrl))
+        }
+      };
+    }
     if (action === 'deleteTeam') {
       await Promise.all([
         fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(payload.teamId)}.json`, { method: 'DELETE' }),
@@ -469,6 +491,9 @@
         const forceEndBtn = t.status === 'ACTIVE'
           ? `<button type="button" class="row-mini-btn" onclick="forceCloseTeam('${escapeHtml(t.teamId)}')">End</button>`
           : '';
+        const reviveBtn = (t.status === 'FAILED' || t.status === 'SURRENDERED' || t.status === 'CLOSED')
+          ? `<button type="button" class="row-revive-btn" onclick="reviveTeamRun('${escapeHtml(t.teamId)}')">Give Chance</button>`
+          : '';
         return `<tr>
           <td>#${rank}</td>
           <td>${escapeHtml(t.teamName)}</td>
@@ -480,6 +505,7 @@
           <td>${formatDuration(t.elapsedSeconds)}</td>
           <td>
             <div class="row-actions-wrap">
+              ${reviveBtn}
               <button type="button" class="row-mini-btn" onclick="adjustTeamScore('${escapeHtml(t.teamId)}', 50)">+50</button>
               <button type="button" class="row-mini-btn" onclick="adjustTeamScore('${escapeHtml(t.teamId)}', -50)">-50</button>
               ${forceEndBtn}
@@ -581,6 +607,18 @@
       AdminState.teams = Array.isArray(res.data.teams) ? res.data.teams : [];
       setFeedback('adminActionFeedback', res.data.message || 'Team closed.', 'warn');
       renderAll();
+    }
+  };
+
+  window.reviveTeamRun = async function (teamId) {
+    setFeedback('adminActionFeedback', 'Restoring team...', '');
+    const res = await callAdminApi({ action: 'reviveTeam', teamId });
+    if (res.ok) {
+      AdminState.teams = Array.isArray(res.data.teams) ? res.data.teams : [];
+      setFeedback('adminActionFeedback', res.data.message || 'Team revived from current level.', 'ok');
+      renderAll();
+    } else {
+      setFeedback('adminActionFeedback', (res.data && res.data.error) || 'Could not restore team.', 'err');
     }
   };
 

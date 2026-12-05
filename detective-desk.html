@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=6">
+  <link rel="stylesheet" href="detective-desk.css?v=7">
 </head>
 <body class="desk-body">
 
@@ -288,7 +288,7 @@
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint1_1" onclick="purchaseHint(1, 1)">Hint 1 (-50 PTS)</button>
-            <button type="button" class="hint-buy-btn" id="btnHint1_2" onclick="purchaseHint(1, 2)">Hint 2 (-100 PTS)</button>
+            <button type="button" class="hint-buy-btn locked-hint" id="btnHint1_2" onclick="purchaseHint(1, 2)" disabled title="Take Hint 1 first to unlock">Hint 2 (-100 PTS)</button>
           </div>
         </div>
 
@@ -385,7 +385,7 @@
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint2_1" onclick="purchaseHint(2, 1)">Hint 1 (-50 PTS)</button>
-            <button type="button" class="hint-buy-btn" id="btnHint2_2" onclick="purchaseHint(2, 2)">Hint 2 (-100 PTS)</button>
+            <button type="button" class="hint-buy-btn locked-hint" id="btnHint2_2" onclick="purchaseHint(2, 2)" disabled title="Take Hint 1 first to unlock">Hint 2 (-100 PTS)</button>
           </div>
         </div>
 
@@ -519,7 +519,7 @@
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint3_1" onclick="purchaseHint(3, 1)">Hint 1 (-50 PTS)</button>
-            <button type="button" class="hint-buy-btn" id="btnHint3_2" onclick="purchaseHint(3, 2)">Hint 2 (-100 PTS)</button>
+            <button type="button" class="hint-buy-btn locked-hint" id="btnHint3_2" onclick="purchaseHint(3, 2)" disabled title="Take Hint 1 first to unlock">Hint 2 (-100 PTS)</button>
           </div>
         </div>
 
@@ -678,7 +678,7 @@
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint4_1" onclick="purchaseHint(4, 1)">Color Hint (-50 PTS)</button>
-            <button type="button" class="hint-buy-btn free-hint" id="btnHint4_2" onclick="purchaseHint(4, 2)">Wire Hint (FREE)</button>
+            <button type="button" class="hint-buy-btn free-hint locked-hint" id="btnHint4_2" onclick="purchaseHint(4, 2)" disabled title="Take Color Hint first to unlock">Wire Hint (FREE)</button>
           </div>
         </div>
 
@@ -692,7 +692,7 @@
             <strong>COLOR HINT (PAID):</strong> Read Rules I to IV from left to right (Terminals 01 to 04). Match each rule to an everyday color: yellow sulfur, red rust on iron, green old copper, and a clear blue sky.
           </div>
           <div class="field-hint-box" id="hintBox4_2" style="display: none;">
-            <strong>WIRE HINT (FREE):</strong> Think of rainbow light colors (Red, Yellow, Green, Blue). Red has the lowest frequency and longest wave, while Blue has the highest frequency and shortest wave. Skip the first three risky or fake wires and cut the cold, highest-frequency wire!
+            <strong>WIRE HINT (FREE):</strong> Think about how visible light works — warm shades and cool shades sit at opposite ends of frequency and wavelength. Rule out the dangers and decoy in Rules I–III, then match the property described in Rule IV.
           </div>
           <div class="hint-status-line" id="hintStatus4"></div>
         </div>
@@ -806,7 +806,7 @@
             </div>
 
             <div class="field-hint-box free-wire-hint-inline" id="wire4bFreeHint">
-              <strong>FREE HINT (PART B):</strong> Think of rainbow light colors (Red &rarr; Yellow &rarr; Green &rarr; Blue). Red has the longest wave and lowest frequency; Blue has the shortest wave and highest frequency. Skip the danger and fake wires in Rules I–III and cut the cold, highest-frequency wire!
+              <strong>FREE HINT (PART B):</strong> Think about how visible light works — warm shades and cool shades sit at opposite ends of frequency and wavelength. Eliminate the dangers and decoy in Rules I–III, then match the property in Rule IV.
             </div>
 
             <div class="wires-terminal-bay">
@@ -1193,7 +1193,7 @@
   </div>
 
   <script src="firebase-config.js"></script>
-  <script src="vault-crypto.js"></script>
-  <script src="detective-desk.js?v=6"></script>
+  <script src="vault-crypto.js?v=2"></script>
+  <script src="detective-desk.js?v=7"></script>
 </body>
 </html>

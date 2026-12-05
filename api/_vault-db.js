@@ -112,6 +112,36 @@ function buildTeamPayload(body, existing = {}) {
   };
 }
 
+function buildRevivedTeamPayload(team, now = Date.now()) {
+  const cleared = clampInt(team.sealsCleared, 0, 4, 0);
+  const maxLvl = clampInt(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
+  const fuseBoxOpen = Boolean(team.fuseBoxOpen);
+  const curSafeAtt = clampInt(team.attemptsLeft, 0, 6, 6);
+  const curRidAtt = clampInt(team.riddleAttemptsLeft, 0, 4, 4);
+  const curCellAtt = clampInt(team.cellDeclareAttemptsLeft, 0, 2, 2);
+  const curWeighs = clampInt(team.weighsRemaining, 0, 2, 2);
+  const curLatchAtt = clampInt(team.fuseLatchAttemptsLeft, 0, 3, 3);
+  const curCutAtt = clampInt(team.wireCutAttemptsLeft, 0, 2, 2);
+  const curFuseSecs = clampInt(team.fuseCountdown, 0, 60, 60);
+
+  return {
+    ...team,
+    status: 'ACTIVE',
+    reason: `Given another chance by Admin (Level ${maxLvl})`,
+    sealsCleared: cleared,
+    maxUnlockedLevel: maxLvl,
+    attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
+    riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
+    cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
+    weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
+    fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && curLatchAtt <= 0 ? 3 : curLatchAtt,
+    wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
+    fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
+    tabWarnings: 0,
+    updatedAt: now
+  };
+}
+
 function sortRecords(list) {
   return list.sort((a, b) => {
     if ((b.sealsCleared || 0) !== (a.sealsCleared || 0)) return (b.sealsCleared || 0) - (a.sealsCleared || 0);
@@ -173,6 +203,7 @@ module.exports = {
   timingSafeHexEqual,
   normalizeGameState,
   buildTeamPayload,
+  buildRevivedTeamPayload,
   sortRecords,
   loadAdminRecord,
   signAdminToken,

@@ -83,9 +83,44 @@
     });
   }
 
+  function buildRevivedTeamPayload(team, now = Date.now()) {
+    const clamp = (v, min, max, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fb;
+    };
+    const cleared = clamp(team.sealsCleared, 0, 4, 0);
+    const maxLvl = clamp(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
+    const fuseBoxOpen = Boolean(team.fuseBoxOpen);
+    const curSafeAtt = clamp(team.attemptsLeft, 0, 6, 6);
+    const curRidAtt = clamp(team.riddleAttemptsLeft, 0, 4, 4);
+    const curCellAtt = clamp(team.cellDeclareAttemptsLeft, 0, 2, 2);
+    const curWeighs = clamp(team.weighsRemaining, 0, 2, 2);
+    const curLatchAtt = clamp(team.fuseLatchAttemptsLeft, 0, 3, 3);
+    const curCutAtt = clamp(team.wireCutAttemptsLeft, 0, 2, 2);
+    const curFuseSecs = clamp(team.fuseCountdown, 0, 60, 60);
+
+    return {
+      ...team,
+      status: 'ACTIVE',
+      reason: `Given another chance by Admin (Level ${maxLvl})`,
+      sealsCleared: cleared,
+      maxUnlockedLevel: maxLvl,
+      attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
+      riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 4 : curRidAtt,
+      cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
+      weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
+      fuseLatchAttemptsLeft: cleared < 4 && !fuseBoxOpen && curLatchAtt <= 0 ? 3 : curLatchAtt,
+      wireCutAttemptsLeft: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 2 : curCutAtt,
+      fuseCountdown: cleared < 4 && fuseBoxOpen && (curCutAtt <= 0 || curFuseSecs <= 0) ? 60 : curFuseSecs,
+      tabWarnings: 0,
+      updatedAt: now
+    };
+  }
+
   globalScope.VaultCrypto = {
     sha256Hex,
     randomSaltHex,
-    sortRecords
+    sortRecords,
+    buildRevivedTeamPayload
   };
 })(typeof window !== 'undefined' ? window : globalThis);
