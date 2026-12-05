@@ -62,7 +62,7 @@
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="6" width="22" height="28" rx="2"/><path d="M21 11l-5 9h6l-3 9"/></svg>',
-      background: 'Final challenge with two parts: Part A gives 90 seconds & 3 tries to match the 4 wire colors; Part B gives 60 seconds & 2 cuts to cut the safe wire.',
+      background: 'Final challenge with two parts: Part A gives 90 seconds & 2 tries to match the 4 wire colors; Part B gives 60 seconds & 2 cuts to cut the safe wire.',
       override: 'Part A: Match Riddles I–IV to Terminals 01–04 from Left to Right. Part B: Use the wavelength rule/hint to cut the safe wire.',
       clue: 'Solve Riddles I–IV from Left to Right first, then compare light wavelengths in Part B.'
     }
@@ -144,10 +144,10 @@
     cellDeclareAttemptsLeft: 2,
     cellFound: false,
 
-    // Level 4: Fuse Box Defusal (Part A: 90s / 3 tries; Part B: 60s / 2 wire cuts)
+    // Level 4: Fuse Box Defusal (Part A: 90s / 2 tries; Part B: 60s / 2 wire cuts)
     assignedColors: { 1: '', 2: '', 3: '', 4: '' },
     correctColors: ['YELLOW', 'RED', 'GREEN', 'BLUE'],
-    fuseLatchAttemptsLeft: 3,
+    fuseLatchAttemptsLeft: 2,
     fuseStage1Countdown: 90,
     fuseStage1TimerInterval: null,
     fuseBoxOpen: false,
@@ -758,7 +758,7 @@
     State.weighLogs = [];
     State.cellDeclareAttemptsLeft = 2;
     State.fuseBoxOpen = false;
-    State.fuseLatchAttemptsLeft = 3;
+    State.fuseLatchAttemptsLeft = 2;
     State.fuseStage1Countdown = 90;
     State.fuseCountdown = 60;
     State.wireCut = false;
@@ -824,7 +824,7 @@
     const declEl = document.getElementById('scaleDeclareAttempts');
     if (declEl) declEl.textContent = '2 / 2';
     const latchEl = document.getElementById('fuseStage1Attempts');
-    if (latchEl) latchEl.textContent = '3 / 3';
+    if (latchEl) latchEl.textContent = '2 / 2';
     const cutEl = document.getElementById('wireCutAttempts');
     if (cutEl) cutEl.textContent = '2 / 2';
 
@@ -886,10 +886,10 @@
 
     if (cleared >= 4) State.wireCut = true;
     if (typeof data.fuseLatchAttemptsLeft === 'number') {
-      State.fuseLatchAttemptsLeft = Math.max(0, Math.min(3, data.fuseLatchAttemptsLeft));
+      State.fuseLatchAttemptsLeft = Math.max(0, Math.min(2, data.fuseLatchAttemptsLeft));
     }
     const latchEl = document.getElementById('fuseStage1Attempts');
-    if (latchEl) latchEl.textContent = `${State.fuseLatchAttemptsLeft} / 3`;
+    if (latchEl) latchEl.textContent = `${State.fuseLatchAttemptsLeft} / 2`;
 
     if (typeof data.fuseStage1Countdown === 'number') {
       State.fuseStage1Countdown = Math.max(0, Math.min(90, data.fuseStage1Countdown));
@@ -1047,7 +1047,7 @@
         riddleAttemptsLeft: 4,
         weighsRemaining: 2,
         cellDeclareAttemptsLeft: 2,
-        fuseLatchAttemptsLeft: 3,
+        fuseLatchAttemptsLeft: 2,
         fuseBoxOpen: false,
         fuseCountdown: 60,
         wireCutAttemptsLeft: 2,
@@ -2661,17 +2661,17 @@
     } else {
       State.fuseLatchAttemptsLeft--;
       playVaultSfx('error');
-      document.getElementById('fuseStage1Attempts').textContent = `${State.fuseLatchAttemptsLeft} / 3`;
+      document.getElementById('fuseStage1Attempts').textContent = `${State.fuseLatchAttemptsLeft} / 2`;
 
       if (State.fuseLatchAttemptsLeft <= 0) {
         clearInterval(State.fuseStage1TimerInterval);
         setInlineMessage('fuseStage1Feedback', 'Out of tries — wire box locked.', 'err');
-        finishTeamRun('FAILED', 'Level 4: Wrong colors 3 times');
+        finishTeamRun('FAILED', 'Level 4: Wrong colors 2 times');
       } else {
         const countText = mismatches === 1 ? '1 color is' : `${mismatches} colors are`;
         setInlineMessage(
           'fuseStage1Feedback',
-          `Wrong order — ${countText} in the wrong spot. ${State.fuseLatchAttemptsLeft} tries left.`,
+          `Wrong order — ${countText} in the wrong spot. ${State.fuseLatchAttemptsLeft} try left.`,
           'err'
         );
         upsertTeamRecord('ACTIVE', `Level 4 Part A try (${State.fuseLatchAttemptsLeft} left)`);

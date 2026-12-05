@@ -125,7 +125,10 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
           },
           "fuseLatchAttemptsLeft": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+          },
+          "fuseStage1Countdown": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 90"
           },
           "fuseBoxOpen": {
             ".validate": "newData.isBoolean()"
