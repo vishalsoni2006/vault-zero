@@ -1,0 +1,6 @@
+*.mov
+*.pdf
+.git
+.DS_Store
+*.log
+node_modules

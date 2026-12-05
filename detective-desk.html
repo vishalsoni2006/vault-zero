@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=4">
+  <link rel="stylesheet" href="detective-desk.css?v=5">
 </head>
 <body class="desk-body">
 
@@ -101,9 +101,9 @@
       </div>
 
       <div class="vault-intro-copy">
-        <span class="vault-intro-kicker">SUB-LEVEL 04 &middot; CONTAINMENT PROTOCOL</span>
+        <span class="vault-intro-kicker">A.I. CLUB &middot; FOUR-LEVEL CHALLENGE</span>
         <h2 class="vault-intro-title">VAULT ZERO</h2>
-        <p class="vault-intro-tagline">DEDUCE &middot; OVERRIDE &middot; ESCAPE</p>
+        <p class="vault-intro-tagline">THINK &middot; SOLVE &middot; ESCAPE</p>
       </div>
     </div>
   </div>
@@ -116,45 +116,45 @@
   <header class="desk-nav-bar">
     <div class="brand-group">
       <div class="case-meta-tag">
-        <span class="badge-sector" id="headerTeamBadge">GAME 03 &middot; VAULT ZERO</span>
+        <span class="badge-sector" id="headerTeamBadge">VAULT ZERO</span>
         <h1 class="case-heading">Vault Zero</h1>
       </div>
     </div>
 
     <!-- Station Selector Switches (Locked sequentially) -->
-    <nav class="case-level-tabs" aria-label="Chamber Stations">
+    <nav class="case-level-tabs" aria-label="Game Levels">
       <button type="button" class="level-tab active" id="tabLvl1" onclick="switchDeskLevel(1)">
-        <span class="tab-badge">I</span>
-        <span class="tab-name">Airlock Lock</span>
+        <span class="tab-badge">1</span>
+        <span class="tab-name">Code Lock</span>
       </button>
-      <button type="button" class="level-tab locked" id="tabLvl2" onclick="switchDeskLevel(2)" disabled title="Clear Station I to unlock">
-        <span class="tab-badge">II</span>
-        <span class="tab-name">Stone Gate</span>
+      <button type="button" class="level-tab locked" id="tabLvl2" onclick="switchDeskLevel(2)" disabled title="Finish Level 1 to unlock">
+        <span class="tab-badge">2</span>
+        <span class="tab-name">Riddle Gate</span>
         <svg class="tab-lock-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
       </button>
-      <button type="button" class="level-tab locked" id="tabLvl3" onclick="switchDeskLevel(3)" disabled title="Clear Station II to unlock">
-        <span class="tab-badge">III</span>
-        <span class="tab-name">Balance Bench</span>
+      <button type="button" class="level-tab locked" id="tabLvl3" onclick="switchDeskLevel(3)" disabled title="Finish Level 2 to unlock">
+        <span class="tab-badge">3</span>
+        <span class="tab-name">Balance Scale</span>
         <svg class="tab-lock-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
       </button>
-      <button type="button" class="level-tab locked" id="tabLvl4" onclick="switchDeskLevel(4)" disabled title="Clear Station III to unlock">
-        <span class="tab-badge">IV</span>
-        <span class="tab-name">Junction Box</span>
+      <button type="button" class="level-tab locked" id="tabLvl4" onclick="switchDeskLevel(4)" disabled title="Finish Level 3 to unlock">
+        <span class="tab-badge">4</span>
+        <span class="tab-name">Wire Box</span>
         <svg class="tab-lock-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
       </button>
     </nav>
 
     <div class="nav-right-stats">
       <div class="telemetry-readout">
-        <span class="t-label">ACCOUNT</span>
+        <span class="t-label">POINTS</span>
         <strong id="accountPointsDisplay">500 PTS</strong>
       </div>
       <div class="telemetry-readout">
-        <span class="t-label">ELAPSED</span>
+        <span class="t-label">TIME</span>
         <strong id="escapeClockDisplay">00:00</strong>
       </div>
       <div class="telemetry-readout">
-        <span class="t-label">SEALS</span>
+        <span class="t-label">LEVELS</span>
         <strong id="sealsCountDisplay">0 / 4</strong>
       </div>
       <button type="button" class="leaderboard-nav-btn" id="openLeaderboardBtn" onclick="openLeaderboardModal()">
@@ -167,20 +167,20 @@
     </div>
   </header>
 
-  <!-- Live Admin Announcement Strip -->
+  <!-- Live Notice Strip -->
   <div class="admin-announcement-bar" id="adminAnnouncementBar" style="display: none;">
-    <span class="ann-tag">ADMIN NOTICE</span>
+    <span class="ann-tag">NOTICE</span>
     <span id="adminAnnouncementText"></span>
   </div>
 
-  <!-- Top Desk Shelf: 4 Engineering Schematics -->
-  <section class="blueprints-shelf" aria-label="Chamber Schematics">
+  <!-- Top Desk Shelf: 4 Level Guide Cards -->
+  <section class="blueprints-shelf" aria-label="Level Guides">
     <div class="cards-fan-container" id="sealsRoster">
 
       <button type="button" class="folio-card" id="cardSeal1" onclick="openSealModal('seal1')">
         <span class="folio-pin"></span>
         <div class="folio-head">
-          <span class="folio-index">FOLIO 01</span>
+          <span class="folio-index">LEVEL 01</span>
           <span class="folio-status" id="badgeSeal1">ACTIVE</span>
         </div>
         <div class="folio-emblem">
@@ -191,15 +191,15 @@
           </svg>
         </div>
         <div class="folio-meta">
-          <strong>Airlock Crypt-Lock</strong>
-          <small>Primary Containment</small>
+          <strong>4-Digit Code Lock</strong>
+          <small>Click for rules</small>
         </div>
       </button>
 
       <button type="button" class="folio-card locked-folio" id="cardSeal2" onclick="openSealModal('seal2')">
         <span class="folio-pin"></span>
         <div class="folio-head">
-          <span class="folio-index">FOLIO 02</span>
+          <span class="folio-index">LEVEL 02</span>
           <span class="folio-status" id="badgeSeal2">LOCKED</span>
         </div>
         <div class="folio-emblem">
@@ -210,15 +210,15 @@
           </svg>
         </div>
         <div class="folio-meta">
-          <strong>The Three Ephemera</strong>
-          <small>Basalt Archway</small>
+          <strong>3-Ring Riddle Gate</strong>
+          <small>Click for rules</small>
         </div>
       </button>
 
       <button type="button" class="folio-card locked-folio" id="cardSeal3" onclick="openSealModal('seal3')">
         <span class="folio-pin"></span>
         <div class="folio-head">
-          <span class="folio-index">FOLIO 03</span>
+          <span class="folio-index">LEVEL 03</span>
           <span class="folio-status" id="badgeSeal3">LOCKED</span>
         </div>
         <div class="folio-emblem">
@@ -228,15 +228,15 @@
           </svg>
         </div>
         <div class="folio-meta">
-          <strong>Plasma Battery Bay</strong>
-          <small>Analytical Balance</small>
+          <strong>Find Heavy Cell</strong>
+          <small>Click for rules</small>
         </div>
       </button>
 
       <button type="button" class="folio-card locked-folio" id="cardSeal4" onclick="openSealModal('seal4')">
         <span class="folio-pin"></span>
         <div class="folio-head">
-          <span class="folio-index">FOLIO 04</span>
+          <span class="folio-index">LEVEL 04</span>
           <span class="folio-status" id="badgeSeal4">LOCKED</span>
         </div>
         <div class="folio-emblem">
@@ -246,8 +246,8 @@
           </svg>
         </div>
         <div class="folio-meta">
-          <strong>Junction Box 4B</strong>
-          <small>High-Voltage Override</small>
+          <strong>Color &amp; Wire Cut</strong>
+          <small>Click for rules</small>
         </div>
       </button>
 
@@ -268,8 +268,8 @@
       <section class="chamber-panel active" id="corkLvl1">
         <div class="chamber-header">
           <div>
-            <span class="station-kicker">STATION 01 &middot; PRIMARY AIRLOCK</span>
-            <h2>4-Digit Cryptographic Lock</h2>
+            <span class="station-kicker">LEVEL 01 &middot; STEP 1 OF 4</span>
+            <h2>4-Digit Code Lock</h2>
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint1_1" onclick="purchaseHint(1, 1)">Hint 1 (-50 PTS)</button>
@@ -278,10 +278,10 @@
         </div>
 
         <p class="chamber-brief">
-          Deduce the non-repeating 4-digit override code within 6 attempts. Exhausting all 6 attempts triggers immediate containment lockout. Each digit&rsquo;s own lamp reports its exact slot status:
-          <span class="lamp-legend"><i class="pip green"></i> Exact digit &amp; slot</span>
-          <span class="lamp-legend"><i class="pip amber"></i> Digit present, wrong slot</span>
-          <span class="lamp-legend"><i class="pip red"></i> Digit absent</span>
+          Guess the secret 4-digit code (no repeated digits) within 6 tries. Using all 6 tries ends your game. After each guess, the lights show:
+          <span class="lamp-legend"><i class="pip green"></i> Right number &amp; spot</span>
+          <span class="lamp-legend"><i class="pip amber"></i> Right number, wrong spot</span>
+          <span class="lamp-legend"><i class="pip red"></i> Not in the code</span>
         </p>
 
         <div class="paid-hints-stack">
@@ -308,10 +308,10 @@
                 </svg>
               </div>
               <div class="vault-history-display" id="vaultHistory" aria-live="polite">
-                <div class="empty-log-note">No combinations tested.</div>
+                <div class="empty-log-note">No guesses tested yet.</div>
               </div>
               <div class="vault-status-line">
-                <span>ATTEMPTS LEFT</span>
+                <span>TRIES LEFT</span>
                 <strong id="safeAttemptsRemaining">6 / 6</strong>
               </div>
             </div>
@@ -319,7 +319,7 @@
 
           <div class="safe-console-unit">
             <div class="console-led-screen">
-              <span class="led-sub">AIRLOCK RELAY INPUT</span>
+              <span class="led-sub">ENTER 4-DIGIT CODE</span>
               <div class="led-digits-row">
                 <span class="led-slot active" id="slot0">&ndash;</span>
                 <span class="led-slot" id="slot1">&ndash;</span>
@@ -342,20 +342,20 @@
               <button type="button" class="d-btn" onclick="pressSafeDigit('0')">0</button>
               <button type="button" class="d-btn enter" onclick="submitSafeCodeGuess()">ENT</button>
             </div>
-            <div class="console-inline-msg" id="safeFeedbackLine">Keyboard 0–9, Backspace, and Enter supported.</div>
+            <div class="console-inline-msg" id="safeFeedbackLine">Type on the buttons or your keyboard (0–9, Backspace, Enter).</div>
           </div>
         </div>
 
         <div class="chamber-cleared-card" id="safeUnlockedMemo" style="display: none;">
           <div class="cleared-body">
-            <span class="cleared-kicker">SEAL 01 CLEARED &middot; +100 PTS</span>
-            <h3>Primary Airlock Retracted</h3>
+            <span class="cleared-kicker">LEVEL 1 CLEARED &middot; +100 PTS</span>
+            <h3>Level 1 Complete!</h3>
             <p>
-              The pneumatic bolts draw clear. Station II is now unlocked on the upper bench selector.
+              The lock is open. Click below or use the top bar to open Level 2.
             </p>
           </div>
           <button type="button" class="desk-action-btn primary" onclick="switchDeskLevel(2)">
-            <span>Proceed to Station II</span>
+            <span>Go to Level 2</span>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
           </button>
         </div>
@@ -365,7 +365,7 @@
       <section class="chamber-panel" id="corkLvl2">
         <div class="chamber-header">
           <div>
-            <span class="station-kicker">STATION 02 &middot; SANCTUM ARCHWAY</span>
+            <span class="station-kicker">LEVEL 02 &middot; STEP 2 OF 4</span>
             <h2>The Enigma of the Three Ephemera</h2>
           </div>
           <div class="paid-hints-actions">
@@ -375,7 +375,7 @@
         </div>
 
         <p class="chamber-brief">
-          Three stone tumblers bar the corridor beyond the airlock. Read the inscription carefully and align each dial within 4 tests of the locking bar.
+          Read the 3 riddles below and match Ring I, Ring II, and Ring III to the right answers. You have 4 tries.
         </p>
 
         <div class="paid-hints-stack">
@@ -436,10 +436,10 @@
           <div class="stone-dials-console">
             <div class="console-section-head">
               <div class="row-between">
-                <h3>Carved Stone Tumblers</h3>
-                <span class="attempts-chip">ATTEMPTS: <strong id="riddleAttemptsRemaining">4 / 4</strong></span>
+                <h3>Set the 3 Answer Rings</h3>
+                <span class="attempts-chip">TRIES: <strong id="riddleAttemptsRemaining">4 / 4</strong></span>
               </div>
-              <p class="console-sub">Cycle each stone wheel to match Stanzas I, II, and III.</p>
+              <p class="console-sub">Click the ▲ and ▼ arrows to pick the answers for Riddles I, II, and III.</p>
             </div>
 
             <div class="tumblers-row">
@@ -473,23 +473,23 @@
 
             <div class="tumbler-actions">
               <button type="button" class="desk-action-btn primary" onclick="verifyRiddleTumblers()">
-                <span>Test Locking Bar</span>
+                <span>Check Answer</span>
               </button>
-              <div class="console-inline-msg" id="riddleFeedback">Align all three rings, then engage the locking bar.</div>
+              <div class="console-inline-msg" id="riddleFeedback">Pick all 3 answers, then click Check Answer.</div>
             </div>
           </div>
         </div>
 
         <div class="chamber-cleared-card" id="lvl2UnlockedDossier" style="display: none;">
           <div class="cleared-body">
-            <span class="cleared-kicker">SEAL 02 CLEARED &middot; +100 PTS</span>
-            <h3>Basalt Archway Counter-Weights Released</h3>
+            <span class="cleared-kicker">LEVEL 2 CLEARED &middot; +100 PTS</span>
+            <h3>Level 2 Complete!</h3>
             <p>
-              All three stone tumblers locked flush into their tracks. Station III is now unlocked.
+              All 3 answers matched. Level 3 is now unlocked.
             </p>
           </div>
           <button type="button" class="desk-action-btn primary" onclick="switchDeskLevel(3)">
-            <span>Proceed to Station III</span>
+            <span>Go to Level 3</span>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
           </button>
         </div>
@@ -499,8 +499,8 @@
       <section class="chamber-panel" id="corkLvl3">
         <div class="chamber-header">
           <div>
-            <span class="station-kicker">STATION 03 &middot; REACTOR BATTERY BAY</span>
-            <h2>Analytical Balance — Isolate the Charged Cell</h2>
+            <span class="station-kicker">LEVEL 03 &middot; STEP 3 OF 4</span>
+            <h2>Balance Scale — Find the Heavy Cell</h2>
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint3_1" onclick="purchaseHint(3, 1)">Hint 1 (-50 PTS)</button>
@@ -509,7 +509,7 @@
         </div>
 
         <p class="chamber-brief">
-          Eight identical fuel cells sit in the rack (A through H). Seven are depleted (100 g); one holds dense charged plasma (120 g). The scale locks after <strong>2 weighings</strong>, and you have <strong>2 socket engagement attempts</strong>.
+          There are 8 cells (A–H). Seven weigh 100 g and one heavier cell weighs 120 g. You only get <strong>2 scale weighs</strong> to find it, and <strong>2 tries</strong> to submit the right cell below.
         </p>
 
         <div class="paid-hints-stack">
@@ -565,27 +565,27 @@
                 <strong id="deskWeighsRemaining">2 / 2</strong>
               </div>
               <button type="button" class="desk-action-btn primary" id="deskWeighBtn" onclick="performDeskWeighing()">
-                <span>Release Scale Arrest</span>
+                <span>Weigh Pans</span>
               </button>
               <button type="button" class="desk-action-btn secondary" onclick="resetDeskVials()">
                 <span>Clear Pans</span>
               </button>
             </div>
 
-            <div class="scale-result-pill" id="scaleResultPill">Place cells onto either pan, then release the scale arrest.</div>
+            <div class="scale-result-pill" id="scaleResultPill">Click cells on the right to place them on a pan, then click Weigh Pans.</div>
 
             <div class="weigh-history-panel" id="weighHistoryPanel">
-              <span class="wh-title">SCALE LOG</span>
+              <span class="wh-title">WEIGH LOG</span>
               <div class="wh-rows" id="weighHistoryRows">
-                <span class="wh-empty">No weighings recorded.</span>
+                <span class="wh-empty">No weighs yet.</span>
               </div>
             </div>
           </div>
 
           <div class="vials-rack-panel">
             <div class="console-section-head">
-              <h3>Fuel Cell Rack</h3>
-              <p class="console-sub">Click a cell to cycle: Rack &rarr; Left Pan &rarr; Right Pan.</p>
+              <h3>Cell Rack (A–H)</h3>
+              <p class="console-sub">Click any cell to move it: Rack &rarr; Left Pan &rarr; Right Pan.</p>
             </div>
 
             <div class="vials-grid" id="cellsGrid">
@@ -617,12 +617,12 @@
 
             <div class="poison-declaration-box">
               <div class="row-between">
-                <label for="poisonSelectBox">INSERT CHARGED CELL</label>
+                <label for="poisonSelectBox">PICK THE HEAVY CELL (120 g)</label>
                 <span class="attempts-chip">TRIES: <strong id="scaleDeclareAttempts">2 / 2</strong></span>
               </div>
               <div class="select-submit-row">
                 <select id="poisonSelectBox">
-                  <option value="">Select cell&hellip;</option>
+                  <option value="">Choose cell&hellip;</option>
                   <option value="A">Cell A</option>
                   <option value="B">Cell B</option>
                   <option value="C">Cell C</option>
@@ -632,7 +632,7 @@
                   <option value="G">Cell G</option>
                   <option value="H">Cell H</option>
                 </select>
-                <button type="button" class="desk-action-btn primary" onclick="submitPoisonVial()">Engage</button>
+                <button type="button" class="desk-action-btn primary" onclick="submitPoisonVial()">Submit</button>
               </div>
               <div class="console-inline-msg" id="scaleDeclareMsg"></div>
             </div>
@@ -641,14 +641,14 @@
 
         <div class="chamber-cleared-card" id="lvl3UnlockedDossier" style="display: none;">
           <div class="cleared-body">
-            <span class="cleared-kicker">SEAL 03 CLEARED &middot; +100 PTS</span>
-            <h3>Generator Bus Energized</h3>
+            <span class="cleared-kicker">LEVEL 3 CLEARED &middot; +100 PTS</span>
+            <h3>Level 3 Complete!</h3>
             <p>
-              The dynamo hums up to operating voltage, powering Junction Box 4B. Station IV is now unlocked.
+              Correct cell found! Power is restored and Level 4 is now unlocked.
             </p>
           </div>
           <button type="button" class="desk-action-btn primary" onclick="switchDeskLevel(4)">
-            <span>Proceed to Station IV</span>
+            <span>Go to Level 4</span>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
           </button>
         </div>
@@ -658,8 +658,8 @@
       <section class="chamber-panel" id="corkLvl4">
         <div class="chamber-header">
           <div>
-            <span class="station-kicker">STATION 04 &middot; EXIT BLAST DOOR</span>
-            <h2>Junction Box 4B — Final Override</h2>
+            <span class="station-kicker">LEVEL 04 &middot; FINAL LEVEL</span>
+            <h2>Wire Box — Final Escape</h2>
           </div>
           <div class="paid-hints-actions">
             <button type="button" class="hint-buy-btn" id="btnHint4_1" onclick="purchaseHint(4, 1)">Color Hint (-50 PTS)</button>
@@ -668,8 +668,8 @@
         </div>
 
         <p class="chamber-brief">
-          <strong>Part A (3 Latch Attempts):</strong> Decode the plaque and register the four conduit colors Left-to-Right.
-          <strong>Part B (60s Timer / 2 Cut Attempts):</strong> Sever the single safe harmonic vein inside the housing.
+          <strong>Part A (3 Tries):</strong> Read the rules below and match the 4 wire colors from Left to Right.
+          <strong>Part B (60s Timer / 2 Tries):</strong> Cut the one safe wire inside before time runs out.
         </p>
 
         <div class="paid-hints-stack">
@@ -709,10 +709,10 @@
             <div class="fuse-color-entry-form">
               <div class="console-section-head">
                 <div class="row-between">
-                  <h3>Register Conduit Sequence (Left to Right)</h3>
-                  <span class="attempts-chip">ATTEMPTS: <strong id="fuseStage1Attempts">3 / 3</strong></span>
+                  <h3>Pick the 4 Colors (Left to Right)</h3>
+                  <span class="attempts-chip">TRIES: <strong id="fuseStage1Attempts">3 / 3</strong></span>
                 </div>
-                <p class="console-sub">Assign all four colors before releasing the housing latches.</p>
+                <p class="console-sub">Choose a color for each slot, then click Open Wire Box.</p>
               </div>
 
               <div class="color-dropdowns-row">
@@ -763,7 +763,7 @@
 
               <div class="form-submit-row">
                 <button type="button" class="desk-action-btn primary lg" onclick="verifyFuseBoxColors()">
-                  <span>Unlatch Junction Housing</span>
+                  <span>Open Wire Box</span>
                 </button>
                 <div class="console-inline-msg" id="fuseStage1Feedback"></div>
               </div>
@@ -775,12 +775,12 @@
             <div class="inner-chamber-header">
               <div class="klaxon-alert-box">
                 <span class="klaxon-led"></span>
-                <span class="klaxon-text">LOCKDOWN COIL ARMED &middot; CUTS LEFT: <strong id="wireCutAttempts">2 / 2</strong></span>
+                <span class="klaxon-text">TIMER RUNNING &middot; CUTS LEFT: <strong id="wireCutAttempts">2 / 2</strong></span>
               </div>
               <div class="header-right-controls">
-                <button type="button" class="plaque-ref-btn" onclick="togglePlaqueDrawer()">View Law Plaque</button>
+                <button type="button" class="plaque-ref-btn" onclick="togglePlaqueDrawer()">View Rules</button>
                 <div class="countdown-clock-wrapper">
-                  <span class="clock-label">PURGE</span>
+                  <span class="clock-label">TIME LEFT</span>
                   <span class="clock-digits" id="fuseCountdownDigits">00:60</span>
                 </div>
               </div>
@@ -851,7 +851,7 @@
                 <circle cx="6" cy="15" r="2.5"/><circle cx="14" cy="15" r="2.5"/>
                 <path d="M7.5 13L15 3M12.5 13L5 3"/>
               </svg>
-              <span id="wireCutFeedback">Select one conduit to sever. Use Wire Hint (-100 PTS) above if needed.</span>
+              <span id="wireCutFeedback">Click one wire to cut it. Wrong cuts lose 15 seconds.</span>
             </div>
           </div>
 
@@ -862,10 +862,10 @@
       <div class="station-surrender-bar" id="surrenderBar">
         <span class="surrender-note">EARLY EXIT</span>
         <div class="surrender-controls">
-          <button type="button" class="surrender-btn" id="surrenderInitBtn" onclick="requestSurrenderConfirm()">Surrender Run</button>
+          <button type="button" class="surrender-btn" id="surrenderInitBtn" onclick="requestSurrenderConfirm()">Give Up &amp; End Game</button>
           <div class="surrender-confirm-group" id="surrenderConfirmGroup" style="display: none;">
-            <span class="surrender-warn-txt">End run now?</span>
-            <button type="button" class="surrender-confirm-btn" onclick="confirmSurrender()">Confirm Surrender</button>
+            <span class="surrender-warn-txt">End your game now?</span>
+            <button type="button" class="surrender-confirm-btn" onclick="confirmSurrender()">Yes, End Game</button>
             <button type="button" class="surrender-cancel-btn" onclick="cancelSurrenderConfirm()">Cancel</button>
           </div>
         </div>
@@ -877,12 +877,12 @@
     <aside class="desk-sidebar-right">
       <div class="field-ledger-pad">
         <div class="notepad-spiral" aria-hidden="true"></div>
-        <h4>SEAL LOGBOOK</h4>
+        <h4>LEVEL CHECKLIST</h4>
         <ul class="checklist-items">
-          <li id="noteSeal1"><span class="box-mark"></span> 01. Airlock Crypt-Lock</li>
-          <li id="noteSeal2"><span class="box-mark"></span> 02. Three Ephemera</li>
-          <li id="noteSeal3"><span class="box-mark"></span> 03. Plasma Cell C</li>
-          <li id="noteSeal4"><span class="box-mark"></span> 04. Junction Box 4B</li>
+          <li id="noteSeal1"><span class="box-mark"></span> 01. 4-Digit Lock</li>
+          <li id="noteSeal2"><span class="box-mark"></span> 02. Riddle Gate</li>
+          <li id="noteSeal3"><span class="box-mark"></span> 03. Heavy Cell</li>
+          <li id="noteSeal4"><span class="box-mark"></span> 04. Wire Cut</li>
         </ul>
       </div>
     </aside>
@@ -919,29 +919,29 @@
     </div>
   </div>
 
-  <!-- Host Standby Gate (Shown when Admin has not started Game 03 yet) -->
+  <!-- Host Standby Gate (Shown when Host has not started Game yet) -->
   <div class="suspect-modal-overlay" id="hostStandbyOverlay" style="display: none;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
         <span class="dossier-badge" id="hostStandbyBadge">VAULT ZERO &middot; STANDBY</span>
-        <h2 id="hostStandbyTitle">Waiting for Admin to Start Game</h2>
+        <h2 id="hostStandbyTitle">Waiting for Game to Start</h2>
       </div>
       <div class="login-body-box">
         <div class="event-wait-banner waiting">
           <span class="wait-beacon"></span>
           <div>
-            <strong id="hostStandbyBannerTitle">AWAITING ROUND START</strong>
+            <strong id="hostStandbyBannerTitle">WAITING FOR HOST TO START THE ROUND</strong>
           </div>
         </div>
         <dl class="spec-list standby-specs">
-          <div><dt>Registered Team</dt><dd id="standbyTeamName">Unassigned</dd></div>
-          <div><dt>Account Balance</dt><dd id="standbyTeamPoints">500 PTS</dd></div>
+          <div><dt>Your Team</dt><dd id="standbyTeamName">Unassigned</dd></div>
+          <div><dt>Starting Points</dt><dd id="standbyTeamPoints">500 PTS</dd></div>
         </dl>
       </div>
       <div class="dossier-footer">
         <button type="button" class="desk-action-btn" onclick="playerLogout()">Logout</button>
         <button type="button" class="desk-action-btn" onclick="openLeaderboardModal()">View Leaderboard</button>
-        <button type="button" class="desk-action-btn primary" onclick="refreshLeaderboardFromServer()">Check Game Status</button>
+        <button type="button" class="desk-action-btn primary" onclick="refreshLeaderboardFromServer()">Refresh Status</button>
       </div>
     </div>
   </div>
@@ -951,13 +951,13 @@
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
         <span class="dossier-badge">VAULT ZERO &middot; FULLSCREEN REQUIRED</span>
-        <h2>Enter Fullscreen Mode to Play</h2>
+        <h2>Turn On Fullscreen to Play</h2>
       </div>
       <div class="login-body-box">
         <div class="event-wait-banner waiting">
           <span class="wait-beacon"></span>
           <div>
-            <strong>FULLSCREEN REQUIRED TO PLAY</strong>
+            <strong>THIS GAME MUST BE PLAYED IN FULLSCREEN</strong>
           </div>
         </div>
       </div>
@@ -971,21 +971,21 @@
   <div class="suspect-modal-overlay proctor-warn-overlay" id="proctorWarningOverlay" style="display: none;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip header-failed">
-        <span class="dossier-badge">PROCTOR ALERT &middot; FINAL WARNING (1 OF 1)</span>
-        <h2>Tab Switch Detected</h2>
+        <span class="dossier-badge">WARNING &middot; 1 OF 1</span>
+        <h2>Do Not Leave This Tab</h2>
       </div>
       <div class="login-body-box">
         <div class="proctor-warn-banner">
-          <strong>FINAL WARNING &middot; NEXT TAB SWITCH AUTO-SUBMITS</strong>
+          <strong>FINAL WARNING &middot; SWITCHING TABS AGAIN WILL END YOUR GAME</strong>
         </div>
       </div>
       <div class="dossier-footer">
-        <button type="button" class="desk-action-btn primary" onclick="acknowledgeTabWarning()">Return to Fullscreen</button>
+        <button type="button" class="desk-action-btn primary" onclick="acknowledgeTabWarning()">Back to Game</button>
       </div>
     </div>
   </div>
 
-  <!-- Chamber Schematic Modal -->
+  <!-- Level Guide Modal -->
   <div class="suspect-modal-overlay" id="sealModalOverlay" style="display: none;" onclick="closeSealModal(event)">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeSealModal()" aria-label="Close modal">
@@ -993,38 +993,38 @@
       </button>
 
       <div class="dossier-header-strip">
-        <span class="dossier-badge" id="modalSealBadge">CHAMBER SCHEMATIC</span>
-        <h2 id="modalSealTitle">Airlock Crypt-Lock</h2>
+        <span class="dossier-badge" id="modalSealBadge">LEVEL GUIDE</span>
+        <h2 id="modalSealTitle">4-Digit Code Lock</h2>
       </div>
 
       <div class="dossier-grid">
         <div class="dossier-photo-col">
           <div class="modal-portrait-frame" id="modalSealSvgWrap"></div>
-          <div class="modal-status-stamp" id="modalSealStatusStamp">SEALED</div>
+          <div class="modal-status-stamp" id="modalSealStatusStamp">LOCKED</div>
         </div>
 
         <div class="dossier-data-col">
           <div class="dossier-field">
-            <span class="d-label">SUB-SYSTEM</span>
+            <span class="d-label">CHALLENGE</span>
             <p id="modalSealRole"></p>
           </div>
           <div class="dossier-field">
-            <span class="d-label">SPECIFICATIONS</span>
+            <span class="d-label">THE GOAL</span>
             <p id="modalSealBackground"></p>
           </div>
           <div class="dossier-field">
-            <span class="d-label">OVERRIDE PROCEDURE</span>
+            <span class="d-label">HOW TO PLAY</span>
             <p id="modalSealOverride"></p>
           </div>
           <div class="dossier-highlight-box">
-            <strong>ENGINEERING MARGINALIA</strong>
+            <strong>HELPFUL TIP</strong>
             <p id="modalSealClue"></p>
           </div>
         </div>
       </div>
 
       <div class="dossier-footer">
-        <button type="button" class="desk-action-btn primary" onclick="closeSealModal()">Return to Bench</button>
+        <button type="button" class="desk-action-btn primary" onclick="closeSealModal()">Close</button>
       </div>
     </div>
   </div>
@@ -1033,22 +1033,22 @@
   <div class="suspect-modal-overlay" id="endGameWaitOverlay" style="display: none;">
     <div class="dossier-modal-window end-wait-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip" id="endWaitHeaderStrip">
-        <span class="dossier-badge" id="endWaitBadge">RUN RECORDED</span>
-        <h2 id="endWaitTitle">Run Terminated</h2>
+        <span class="dossier-badge" id="endWaitBadge">GAME OVER</span>
+        <h2 id="endWaitTitle">Your Game Has Ended</h2>
       </div>
 
       <div class="victory-content-box">
         <div class="victory-stats-grid">
           <div class="v-stat">
-            <span>OUTCOME</span>
+            <span>RESULT</span>
             <strong id="endStatOutcome">--</strong>
           </div>
           <div class="v-stat">
-            <span>FINAL POINTS</span>
+            <span>TOTAL POINTS</span>
             <strong id="endStatPoints">--</strong>
           </div>
           <div class="v-stat">
-            <span>SEALS CLEARED</span>
+            <span>LEVELS CLEARED</span>
             <strong id="endStatSeals">0 / 4</strong>
           </div>
           <div class="v-stat">
@@ -1082,7 +1082,7 @@
                   <th>RANK</th>
                   <th>TEAM</th>
                   <th>STATUS</th>
-                  <th>SEALS</th>
+                  <th>LEVELS</th>
                   <th>POINTS</th>
                   <th>TIME</th>
                 </tr>
@@ -1150,7 +1150,7 @@
                   <th>RANK</th>
                   <th>TEAM</th>
                   <th>STATUS</th>
-                  <th>SEALS</th>
+                  <th>LEVELS</th>
                   <th>POINTS</th>
                   <th>TIME</th>
                 </tr>
@@ -1175,6 +1175,6 @@
 
   <script src="firebase-config.js"></script>
   <script src="vault-crypto.js"></script>
-  <script src="detective-desk.js?v=4"></script>
+  <script src="detective-desk.js?v=5"></script>
 </body>
 </html>

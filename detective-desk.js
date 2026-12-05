@@ -20,51 +20,51 @@
   const SEAL_SCHEMATICS = {
     seal1: {
       level: 1,
-      title: 'Airlock Crypt-Lock',
-      badge: 'FOLIO 01 — PRIMARY CONTAINMENT',
-      role: 'Pneumatic Bulkhead Relay',
+      title: '4-Digit Code Lock',
+      badge: 'LEVEL 01 GUIDE',
+      role: 'Guess the 4-digit secret code',
       status: 'ACTIVE',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="5"/><path d="M20 6v4M20 30v4M6 20h4M30 20h4M10.1 10.1l2.8 2.8M27.1 27.1l2.8 2.8M29.9 10.1l-2.8 2.8M12.9 27.1l-2.8 2.8"/></svg>',
-      background: 'Reinforced bulkhead door sealed by a 4-digit non-repeating relay lock. Six test cycles remain before full containment lockout.',
-      override: 'Test 4-digit sequences on the keypad. Each slot reports green, amber, or red for that exact digit position.',
-      clue: 'Narrow candidate digits across disjoint guesses before locking in exact slot positions.'
+      background: 'You need to find a secret 4-digit code with no repeated numbers. You only get 6 tries.',
+      override: 'Enter 4 digits and press ENT. Green = right number & spot, Yellow = right number in wrong spot, Red = not in the code.',
+      clue: 'Try two guesses with different numbers first (like 1234 and 5678) to quickly find which numbers are used.'
     },
     seal2: {
       level: 2,
-      title: 'The Three Ephemera',
-      badge: 'FOLIO 02 — SANCTUM ARCHWAY',
-      role: 'Basalt Counterweight Lock',
+      title: '3-Ring Riddle Gate',
+      badge: 'LEVEL 02 GUIDE',
+      role: 'Solve the 3 riddles',
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="6" width="24" height="28" rx="2"/><circle cx="20" cy="16" r="5"/><path d="M13 26h14M15 30h10"/></svg>',
-      background: 'Pre-industrial stone seal held by three concentric ring tumblers. Up to four tests of the locking bar are permitted.',
-      override: 'Read all three stanzas carefully, rotate Rings I, II, and III to the matching concepts, and test the locking bar.',
-      clue: 'Beware literal traps: each stanza describes an intangible phenomenon rather than solid matter.'
+      background: 'Three riddles block the door. You have 4 tries to pick the right answer for each ring.',
+      override: 'Read Riddles I, II, and III, use the up/down arrows to pick the answers for Ring I, II, and III, and click Check Answer.',
+      clue: 'None of the answers are physical objects — think of things tied to sound, walking, and quiet.'
     },
     seal3: {
       level: 3,
-      title: 'Plasma Battery Bay',
-      badge: 'FOLIO 03 — REACTOR BENCH',
-      role: 'Dual-Pan Analytical Scale',
+      title: 'Balance Scale — Find Heavy Cell',
+      badge: 'LEVEL 03 GUIDE',
+      role: 'Find the 1 heavy cell (120 g)',
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 7v26M14 33h12M8 14h24"/><path d="M8 14l-4 10h8l-4-10zM32 14l-4 10h8l-4-10z"/></svg>',
-      background: 'Eight identical glass cells labeled A through H. Seven are depleted (100 g); a single supercharged cell weighs 120 g.',
-      override: 'The beam arrest permits two weighings. Isolate the heavy cell and seat it within two engagement tries.',
-      clue: 'Group cells carefully so one weighing eliminates most of the rack in a single motion.'
+      background: 'Out of 8 cells (A–H), seven weigh 100 g and one heavier cell weighs 120 g. Find the heavy one.',
+      override: 'Click cells to put them on the Left or Right pan and click Weigh Pans (2 weighs max). Then choose the heavy cell below (2 tries max).',
+      clue: 'Weigh 3 cells vs 3 cells first and keep 2 aside so one weigh eliminates most cells right away.'
     },
     seal4: {
       level: 4,
-      title: 'Junction Box 4B',
-      badge: 'FOLIO 04 — EXIT OVERRIDE',
-      role: 'High-Voltage Containment Coil',
+      title: 'Wire Box — Color & Wire Cut',
+      badge: 'LEVEL 04 GUIDE',
+      role: 'Match the 4 colors and cut the safe wire',
       status: 'LOCKED',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="6" width="22" height="28" rx="2"/><path d="M21 11l-5 9h6l-3 9"/></svg>',
-      background: 'Final exit bulkhead wired across four colored conductors under a two-stage lockout housing and a 60-second purge timer.',
-      override: 'Part A: Assign the four conduit colors Left-to-Right (3 attempts). Part B: Sever the safe harmonic vein before timer or cut attempts expire.',
-      clue: 'Match each element to its position along the four terminals and verify shortest optical wavelength at the fourth post.'
+      background: 'Final challenge with two parts: match the 4 wire colors (3 tries), then cut the one safe wire before the 60-second timer ends (2 cuts).',
+      override: 'Part A: Match each slot color from Left to Right using the rules. Part B: Click the safe wire to cut it. Wrong cuts take away 15 seconds.',
+      clue: 'Match the rules to Terminals 01–04 from left to right and check which color has the highest light frequency.'
     }
   };
 
@@ -576,7 +576,7 @@
     if (standbyName) standbyName.textContent = State.teamName;
     if (standbyPts) standbyPts.textContent = ptsText;
     if (headerBadge) {
-      headerBadge.textContent = `GAME 03 \u00B7 TEAM: ${State.teamName.toUpperCase()}`;
+      headerBadge.textContent = `TEAM: ${State.teamName.toUpperCase()}`;
     }
   }
 
@@ -602,10 +602,10 @@
   }
 
   const SEAL_LEDGER_LABELS = {
-    1: '01. Airlock Crypt-Lock',
-    2: '02. Three Ephemera',
-    3: '03. Plasma Cell C',
-    4: '04. Junction Box 4B'
+    1: '01. 4-Digit Lock',
+    2: '02. Riddle Gate',
+    3: '03. Heavy Cell',
+    4: '04. Wire Cut'
   };
 
   function applySealClearedUI(sealNum, ledgerLabel) {
@@ -1353,13 +1353,13 @@
         const titleEl = document.getElementById('hostStandbyTitle');
         const bannerTitleEl = document.getElementById('hostStandbyBannerTitle');
         if (portalLocked) {
-          if (badgeEl) badgeEl.textContent = 'GAME 03 OF 03 \u00B7 STANDBY';
+          if (badgeEl) badgeEl.textContent = 'VAULT ZERO \u00B7 STANDBY';
           if (titleEl) titleEl.textContent = 'Standby';
-          if (bannerTitleEl) bannerTitleEl.textContent = 'GAMES 01 & 02 IN PROGRESS';
+          if (bannerTitleEl) bannerTitleEl.textContent = 'WAITING FOR EARLIER ROUND TO FINISH';
         } else {
           if (badgeEl) badgeEl.textContent = 'VAULT ZERO \u00B7 STANDBY';
-          if (titleEl) titleEl.textContent = 'Waiting for Round Start';
-          if (bannerTitleEl) bannerTitleEl.textContent = 'AWAITING ROUND START';
+          if (titleEl) titleEl.textContent = 'Waiting for Game to Start';
+          if (bannerTitleEl) bannerTitleEl.textContent = 'WAITING FOR HOST TO START THE ROUND';
         }
       }
     }
@@ -1798,7 +1798,7 @@
     }
 
     if (State.points < cost) {
-      setInlineMessage(statusId, `Insufficient account points (need ${cost} PTS, balance ${State.points} PTS).`, 'err');
+      setInlineMessage(statusId, `Not enough points (need ${cost} PTS, you have ${State.points} PTS).`, 'err');
       return;
     }
 
@@ -1826,7 +1826,7 @@
         ? (hintNum === 1 ? 'Color Hint (OWNED)' : 'Wire Hint (OWNED)')
         : `Hint ${hintNum} (OWNED)`;
     }
-    setInlineMessage(statusId, `Hint ${hintNum} unlocked for ${cost} PTS. Remaining balance: ${State.points} PTS.`, 'warn');
+    setInlineMessage(statusId, `Hint ${hintNum} unlocked (-${cost} PTS). Points left: ${State.points} PTS.`, 'warn');
     upsertTeamRecord('ACTIVE', `Purchased hint ${level}.${hintNum}`);
   };
 
@@ -1844,9 +1844,9 @@
     document.getElementById('modalSealSvgWrap').innerHTML = data.svg;
 
     if (data.level > State.maxUnlockedLevel) {
-      document.getElementById('modalSealBackground').textContent = 'Station schematic sealed until preceding chamber is cleared.';
-      document.getElementById('modalSealOverride').textContent = 'Clear the active chamber to unlock access.';
-      document.getElementById('modalSealClue').textContent = 'Unavailable while chamber remains sealed.';
+      document.getElementById('modalSealBackground').textContent = 'This level is locked until you finish the earlier level.';
+      document.getElementById('modalSealOverride').textContent = 'Finish your current level first to unlock this one.';
+      document.getElementById('modalSealClue').textContent = 'Tip will appear after this level unlocks.';
     } else {
       document.getElementById('modalSealBackground').textContent = data.background;
       document.getElementById('modalSealOverride').textContent = data.override;
@@ -1880,7 +1880,7 @@
   };
 
   window.confirmSurrender = function () {
-    finishTeamRun('SURRENDERED', `Surrendered at Station ${State.currentLevel}`);
+    finishTeamRun('SURRENDERED', `Ended game early at Level ${State.currentLevel}`);
   };
 
   function showWaitingHallOverlay(outcome, reason) {
@@ -1889,20 +1889,20 @@
 
     if (outcome === 'ESCAPED') {
       headerStrip.classList.add('header-escaped');
-      document.getElementById('endWaitBadge').textContent = 'ALL CONTAINMENT SEALS CLEARED';
-      document.getElementById('endWaitTitle').textContent = 'Vault Zero: Escape Complete';
+      document.getElementById('endWaitBadge').textContent = 'ALL 4 LEVELS CLEARED';
+      document.getElementById('endWaitTitle').textContent = 'You Escaped Vault Zero!';
     } else if (outcome === 'FAILED') {
       headerStrip.classList.add('header-failed');
-      document.getElementById('endWaitBadge').textContent = 'CONTAINMENT LOCKOUT';
-      document.getElementById('endWaitTitle').textContent = reason || 'Run Locked Out';
+      document.getElementById('endWaitBadge').textContent = 'OUT OF TRIES';
+      document.getElementById('endWaitTitle').textContent = reason || 'Game Over';
     } else if (outcome === 'CLOSED') {
       headerStrip.classList.add('header-surrendered');
-      document.getElementById('endWaitBadge').textContent = 'ROUND CONCLUDED';
-      document.getElementById('endWaitTitle').textContent = 'Final Standings';
+      document.getElementById('endWaitBadge').textContent = 'GAME ENDED';
+      document.getElementById('endWaitTitle').textContent = 'Final Leaderboard';
     } else {
       headerStrip.classList.add('header-surrendered');
-      document.getElementById('endWaitBadge').textContent = 'SURRENDERED';
-      document.getElementById('endWaitTitle').textContent = reason || 'Run Ended';
+      document.getElementById('endWaitBadge').textContent = 'ENDED EARLY';
+      document.getElementById('endWaitTitle').textContent = reason || 'Game Ended';
     }
 
     document.getElementById('endStatOutcome').textContent = outcome;
@@ -2270,8 +2270,8 @@
       State.safeCracked = true;
       playVaultSfx('unlock');
       document.getElementById('vaultDoor').classList.add('unlocked');
-      markSealCleared(1, '01. Airlock Crypt-Lock');
-      setInlineMessage('safeFeedbackLine', 'Code accepted. Airlock bolts retracted.', 'ok');
+      markSealCleared(1, '01. 4-Digit Lock');
+      setInlineMessage('safeFeedbackLine', 'Correct code! Level 1 unlocked.', 'ok');
       document.getElementById('safeUnlockedMemo').style.display = 'flex';
       document.getElementById('safeUnlockedMemo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
@@ -2280,15 +2280,15 @@
       document.getElementById('safeAttemptsRemaining').textContent = `${State.attemptsLeft} / 6`;
 
       if (State.attemptsLeft <= 0) {
-        setInlineMessage('safeFeedbackLine', 'Attempts exhausted — relay locked permanently.', 'err');
-        finishTeamRun('FAILED', 'Failed Station I: Exhausted all 6 Crypt-Lock attempts');
+        setInlineMessage('safeFeedbackLine', 'Out of tries — lock sealed.', 'err');
+        finishTeamRun('FAILED', 'Level 1: Used all 6 tries');
       } else {
         setInlineMessage(
           'safeFeedbackLine',
-          `${greens} exact, ${ambers} misplaced. ${State.attemptsLeft} attempts left.`,
+          `${greens} right spot, ${ambers} wrong spot. ${State.attemptsLeft} tries left.`,
           'warn'
         );
-        upsertTeamRecord('ACTIVE', `Station I attempt (${State.attemptsLeft} left)`);
+        upsertTeamRecord('ACTIVE', `Level 1 try (${State.attemptsLeft} left)`);
       }
     }
   };
@@ -2339,8 +2339,8 @@
     if (wrongCount === 0) {
       State.riddleSolved = true;
       playVaultSfx('unlock');
-      markSealCleared(2, '02. Three Ephemera');
-      setInlineMessage('riddleFeedback', 'All three tumblers seated cleanly. Gate unlocked.', 'ok');
+      markSealCleared(2, '02. Riddle Gate');
+      setInlineMessage('riddleFeedback', 'All 3 answers matched! Gate unlocked.', 'ok');
       document.getElementById('lvl2UnlockedDossier').style.display = 'flex';
       document.getElementById('lvl2UnlockedDossier').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
@@ -2349,16 +2349,16 @@
       document.getElementById('riddleAttemptsRemaining').textContent = `${State.riddleAttemptsLeft} / 4`;
 
       if (State.riddleAttemptsLeft <= 0) {
-        setInlineMessage('riddleFeedback', 'Locking bar seized permanently.', 'err');
-        finishTeamRun('FAILED', 'Failed Station II: Stone gate jammed after 4 failed attempts');
+        setInlineMessage('riddleFeedback', 'Out of tries — gate locked.', 'err');
+        finishTeamRun('FAILED', 'Level 2: Used all 4 tries');
       } else {
-        const noun = wrongCount === 1 ? 'tumbler refuses' : 'tumblers refuse';
+        const noun = wrongCount === 1 ? '1 ring is' : `${wrongCount} rings are`;
         setInlineMessage(
           'riddleFeedback',
-          `Locking bar jammed — ${wrongCount} ${noun} to engage. ${State.riddleAttemptsLeft} attempts left.`,
+          `Wrong answer — ${noun} incorrect. ${State.riddleAttemptsLeft} tries left.`,
           'err'
         );
-        upsertTeamRecord('ACTIVE', `Station II attempt (${State.riddleAttemptsLeft} left)`);
+        upsertTeamRecord('ACTIVE', `Level 2 try (${State.riddleAttemptsLeft} left)`);
       }
     }
   };
@@ -2419,7 +2419,7 @@
     });
     const beam = document.getElementById('scaleBeamGroup');
     if (beam) beam.setAttribute('class', 'scale-beam-group even');
-    setInlineMessage('scaleResultPill', 'Pans cleared. Assign cells and release arrest.', '');
+    setInlineMessage('scaleResultPill', 'Pans cleared. Pick cells to place on Left or Right pan.', '');
     updateDeskCellsDisplay();
   };
 
@@ -2429,7 +2429,7 @@
     if (State.weighsRemaining <= 0) {
       setInlineMessage(
         'scaleResultPill',
-        'Scale arrest locked (0 weighings left). Select your deduced cell below.',
+        'No weighs left (0/2). Pick the heavy cell from the list on the right.',
         'err'
       );
       return;
@@ -2462,14 +2462,14 @@
     if (leftWeight > rightWeight) {
       beam.setAttribute('class', 'scale-beam-group tilt-left');
       verdictText = 'Left pan heavier';
-      setInlineMessage('scaleResultPill', 'Left pan drops — left load is heavier.', 'warn');
+      setInlineMessage('scaleResultPill', 'Left pan drops — the left side is heavier.', 'warn');
     } else if (rightWeight > leftWeight) {
       beam.setAttribute('class', 'scale-beam-group tilt-right');
       verdictText = 'Right pan heavier';
-      setInlineMessage('scaleResultPill', 'Right pan drops — right load is heavier.', 'warn');
+      setInlineMessage('scaleResultPill', 'Right pan drops — the right side is heavier.', 'warn');
     } else {
       beam.setAttribute('class', 'scale-beam-group even');
-      setInlineMessage('scaleResultPill', 'Beam levels out — both pans hold equal mass.', 'ok');
+      setInlineMessage('scaleResultPill', 'Scale is balanced — both sides weigh the same.', 'ok');
     }
 
     State.weighsRemaining--;
@@ -2489,15 +2489,15 @@
 
     const selected = document.getElementById('poisonSelectBox').value;
     if (!selected) {
-      setInlineMessage('scaleDeclareMsg', 'Choose a cell before engaging the socket.', 'warn');
+      setInlineMessage('scaleDeclareMsg', 'Pick a cell first before clicking Submit.', 'warn');
       return;
     }
 
     if (selected === State.heavyCell) {
       State.cellFound = true;
       playVaultSfx('unlock');
-      markSealCleared(3, '03. Plasma Cell C');
-      setInlineMessage('scaleDeclareMsg', 'Cell C accepted. Generator bus online.', 'ok');
+      markSealCleared(3, '03. Heavy Cell');
+      setInlineMessage('scaleDeclareMsg', 'Correct! Cell C is the heavy cell (120 g).', 'ok');
       document.getElementById('lvl3UnlockedDossier').style.display = 'flex';
       document.getElementById('lvl3UnlockedDossier').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
@@ -2506,15 +2506,15 @@
       document.getElementById('scaleDeclareAttempts').textContent = `${State.cellDeclareAttemptsLeft} / 2`;
 
       if (State.cellDeclareAttemptsLeft <= 0) {
-        setInlineMessage('scaleDeclareMsg', 'Generator socket shorted out.', 'err');
-        finishTeamRun('FAILED', 'Failed Station III: Generator socket shorted after 2 wrong cells');
+        setInlineMessage('scaleDeclareMsg', 'Wrong cell — out of tries.', 'err');
+        finishTeamRun('FAILED', 'Level 3: Picked the wrong cell twice');
       } else {
         setInlineMessage(
           'scaleDeclareMsg',
-          `Cell ${selected} reads depleted (100 g). ${State.cellDeclareAttemptsLeft} try left.`,
+          `Cell ${selected} weighs 100 g (not heavy). ${State.cellDeclareAttemptsLeft} try left.`,
           'err'
         );
-        upsertTeamRecord('ACTIVE', `Station III attempt (${State.cellDeclareAttemptsLeft} left)`);
+        upsertTeamRecord('ACTIVE', `Level 3 try (${State.cellDeclareAttemptsLeft} left)`);
       }
     }
   };
@@ -2550,12 +2550,12 @@
     ];
 
     if (c.some((val) => !val)) {
-      setInlineMessage('fuseStage1Feedback', 'Assign a color to every terminal before unlatching.', 'warn');
+      setInlineMessage('fuseStage1Feedback', 'Pick a color for all 4 terminals first.', 'warn');
       return;
     }
 
     if (new Set(c).size !== 4) {
-      setInlineMessage('fuseStage1Feedback', 'Each of the four terminals carries a distinct color.', 'warn');
+      setInlineMessage('fuseStage1Feedback', 'Each terminal must have a different color.', 'warn');
       return;
     }
 
@@ -2567,7 +2567,7 @@
     if (mismatches === 0) {
       State.fuseBoxOpen = true;
       playVaultSfx('unlock');
-      setInlineMessage('fuseStage1Feedback', 'Latches released. Opening live junction housing...', 'ok');
+      setInlineMessage('fuseStage1Feedback', 'Correct colors! Opening wire box...', 'ok');
 
       setTimeout(() => {
         if (State.gameEndedForTeam) return;
@@ -2581,16 +2581,16 @@
       document.getElementById('fuseStage1Attempts').textContent = `${State.fuseLatchAttemptsLeft} / 3`;
 
       if (State.fuseLatchAttemptsLeft <= 0) {
-        setInlineMessage('fuseStage1Feedback', 'Housing deadbolted permanently.', 'err');
-        finishTeamRun('FAILED', 'Failed Station IV-A: Junction latches deadbolted after 3 bad sequences');
+        setInlineMessage('fuseStage1Feedback', 'Out of tries — wire box locked.', 'err');
+        finishTeamRun('FAILED', 'Level 4: Wrong colors 3 times');
       } else {
-        const countText = mismatches === 1 ? '1 terminal' : `${mismatches} terminals`;
+        const countText = mismatches === 1 ? '1 color is' : `${mismatches} colors are`;
         setInlineMessage(
           'fuseStage1Feedback',
-          `Latch locked — ${countText} misaligned. ${State.fuseLatchAttemptsLeft} attempts left.`,
+          `Wrong order — ${countText} in the wrong spot. ${State.fuseLatchAttemptsLeft} tries left.`,
           'err'
         );
-        upsertTeamRecord('ACTIVE', `Station IV-A attempt (${State.fuseLatchAttemptsLeft} left)`);
+        upsertTeamRecord('ACTIVE', `Level 4 Part A try (${State.fuseLatchAttemptsLeft} left)`);
       }
     }
   };
@@ -2613,7 +2613,7 @@
 
       if (State.fuseCountdown <= 0) {
         clearInterval(State.fuseTimerInterval);
-        finishTeamRun('FAILED', 'Failed Station IV-B: 60-second purge timer expired');
+        finishTeamRun('FAILED', 'Level 4: Time ran out');
       }
     }, 1000);
   }
@@ -2636,16 +2636,16 @@
 
       // Time margin bonus before final record
       State.points += State.fuseCountdown * 2;
-      markSealCleared(4, '04. Junction Box 4B');
+      markSealCleared(4, '04. Wire Cut');
 
       setInlineMessage(
         'wireCutFeedback',
-        `Harmonic conduit severed with ${State.fuseCountdown}s remaining. Blast doors unsealed.`,
+        `Safe wire cut with ${State.fuseCountdown}s left! (+${State.fuseCountdown * 2} bonus points)`,
         'ok'
       );
 
       setTimeout(() => {
-        finishTeamRun('ESCAPED', `Escaped all 4 seals with ${State.fuseCountdown}s purge margin`);
+        finishTeamRun('ESCAPED', `Escaped all 4 levels with ${State.fuseCountdown}s left`);
       }, 750);
     } else {
       State.wireCutAttemptsLeft--;
@@ -2656,17 +2656,17 @@
 
       if (State.wireCutAttemptsLeft <= 0 || State.fuseCountdown <= 0) {
         clearInterval(State.fuseTimerInterval);
-        setInlineMessage('wireCutFeedback', 'Fatal coil discharge — containment sealed.', 'err');
-        finishTeamRun('FAILED', 'Failed Station IV-B: Wrong conduits severed under purge');
+        setInlineMessage('wireCutFeedback', 'Wrong wire — out of tries.', 'err');
+        finishTeamRun('FAILED', 'Level 4: Cut wrong wires');
       } else if (slotNum === 1) {
-        setInlineMessage('wireCutFeedback', 'Arc discharge on Terminal 01 (sulfur edge). -15s penalty, 1 cut left.', 'err');
+        setInlineMessage('wireCutFeedback', 'Wrong wire (Terminal 01). -15s penalty, 1 cut left.', 'err');
       } else if (slotNum === 2) {
-        setInlineMessage('wireCutFeedback', 'High-voltage surge on Terminal 02 (30,000V coil). -15s penalty, 1 cut left.', 'err');
+        setInlineMessage('wireCutFeedback', 'Wrong wire (Terminal 02). -15s penalty, 1 cut left.', 'err');
       } else if (slotNum === 3) {
-        setInlineMessage('wireCutFeedback', 'Dead ground loop on Terminal 03 (copper decoy). -15s penalty, 1 cut left.', 'err');
+        setInlineMessage('wireCutFeedback', 'Wrong wire (Terminal 03, decoy). -15s penalty, 1 cut left.', 'err');
       }
       if (State.wireCutAttemptsLeft > 0 && State.fuseCountdown > 0) {
-        upsertTeamRecord('ACTIVE', `Station IV-B cut attempt (${State.wireCutAttemptsLeft} left)`);
+        upsertTeamRecord('ACTIVE', `Level 4 wire cut try (${State.wireCutAttemptsLeft} left)`);
       }
     }
   };
