@@ -75,6 +75,39 @@
     return `${Math.random().toString(16).slice(2, 10)}${Math.random().toString(16).slice(2, 10)}`.slice(0, 16);
   }
 
+  function randomInt(max) {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function generateRandomSafeCode() {
+    const evens = ['0', '2', '4', '6', '8'];
+    const allDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const lastDigit = evens[randomInt(evens.length)];
+    const pool = allDigits.filter((d) => d !== lastDigit);
+    const picked = [];
+    for (let i = 0; i < 3; i++) {
+      const idx = randomInt(pool.length);
+      picked.push(pool[idx]);
+      pool.splice(idx, 1);
+    }
+    picked.push(lastDigit);
+    return picked.join('');
+  }
+
+  function normalizeSafeCode(val) {
+    const raw = Array.isArray(val) && val.length === 4 ? val.join('') : val;
+    const str = String(raw || '').trim();
+    if (/^\d{4}$/.test(str) && new Set(str.split('')).size === 4) {
+      return str;
+    }
+    return '';
+  }
+
   function sortRecords(records) {
     return (records || []).slice().sort((a, b) => {
       if ((b.sealsCleared || 0) !== (a.sealsCleared || 0)) return (b.sealsCleared || 0) - (a.sealsCleared || 0);
@@ -91,7 +124,7 @@
     const cleared = clamp(team.sealsCleared, 0, 4, 0);
     const maxLvl = clamp(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
     const fuseBoxOpen = Boolean(team.fuseBoxOpen);
-    const curSafeAtt = clamp(team.attemptsLeft, 0, 6, 6);
+    const curSafeAtt = clamp(team.attemptsLeft, 0, 5, 5);
     const curRidAtt = clamp(team.riddleAttemptsLeft, 0, 2, 2);
     const curCellAtt = clamp(team.cellDeclareAttemptsLeft, 0, 2, 2);
     const curWeighs = clamp(team.weighsRemaining, 0, 2, 2);
@@ -106,7 +139,7 @@
       reason: `Given another chance by Admin (Level ${maxLvl})`,
       sealsCleared: cleared,
       maxUnlockedLevel: maxLvl,
-      attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
+      attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 5 : curSafeAtt,
       riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 2 : curRidAtt,
       cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
       weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
@@ -122,6 +155,8 @@
   globalScope.VaultCrypto = {
     sha256Hex,
     randomSaltHex,
+    generateRandomSafeCode,
+    normalizeSafeCode,
     sortRecords,
     buildRevivedTeamPayload
   };

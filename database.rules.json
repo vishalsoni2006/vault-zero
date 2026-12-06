@@ -112,8 +112,11 @@
           "purchasedHints": {
             ".validate": "newData.exists()"
           },
+          "safeCode": {
+            ".validate": "newData.isString() && newData.val().length == 4"
+          },
           "attemptsLeft": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
           },
           "riddleAttemptsLeft": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"

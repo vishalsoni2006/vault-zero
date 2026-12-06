@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="detective-desk.css?v=10">
+  <link rel="stylesheet" href="detective-desk.css?v=11">
 </head>
 <body class="desk-body">
 
@@ -293,7 +293,7 @@
         </div>
 
         <p class="chamber-brief">
-          Guess the secret 4-digit code (no repeated digits) within 6 tries. Using all 6 tries ends your game. After each guess, the lights show:
+          Guess the secret 4-digit code (no repeated digits) within 5 tries. Using all 5 tries ends your game. After each guess, the lights show:
           <span class="lamp-legend"><i class="pip green"></i> Right number &amp; spot</span>
           <span class="lamp-legend"><i class="pip amber"></i> Right number, wrong spot</span>
           <span class="lamp-legend"><i class="pip red"></i> Not in the code</span>
@@ -327,7 +327,7 @@
               </div>
               <div class="vault-status-line">
                 <span>TRIES LEFT</span>
-                <strong id="safeAttemptsRemaining">6 / 6</strong>
+                <strong id="safeAttemptsRemaining">5 / 5</strong>
               </div>
             </div>
           </div>
@@ -1196,7 +1196,7 @@
   </div>
 
   <script src="firebase-config.js"></script>
-  <script src="vault-crypto.js?v=5"></script>
-  <script src="detective-desk.js?v=10"></script>
+  <script src="vault-crypto.js?v=6"></script>
+  <script src="detective-desk.js?v=13"></script>
 </body>
 </html>

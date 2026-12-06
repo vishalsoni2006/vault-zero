@@ -17,6 +17,33 @@
   const LEVEL_REWARD_POINTS = 100;
   const PAGE_SIZE = 50;
 
+  function generateSafeCodeArray() {
+    if (window.VaultCrypto && typeof window.VaultCrypto.generateRandomSafeCode === 'function') {
+      return window.VaultCrypto.generateRandomSafeCode().split('');
+    }
+    const evens = ['0', '2', '4', '6', '8'];
+    const allDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const lastDigit = evens[Math.floor(Math.random() * evens.length)];
+    const pool = allDigits.filter((d) => d !== lastDigit);
+    const picked = [];
+    for (let i = 0; i < 3; i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picked.push(pool[idx]);
+      pool.splice(idx, 1);
+    }
+    picked.push(lastDigit);
+    return picked;
+  }
+
+  function parseSafeCodeArray(raw) {
+    if (window.VaultCrypto && typeof window.VaultCrypto.normalizeSafeCode === 'function') {
+      const normalized = window.VaultCrypto.normalizeSafeCode(raw);
+      return normalized ? normalized.split('') : null;
+    }
+    const candidate = Array.isArray(raw) && raw.length === 4 ? raw.join('') : String(raw || '').trim();
+    return /^\d{4}$/.test(candidate) && new Set(candidate.split('')).size === 4 ? candidate.split('') : null;
+  }
+
   const SEAL_SCHEMATICS = {
     seal1: {
       level: 1,
@@ -26,7 +53,7 @@
       status: 'ACTIVE',
       unlocked: false,
       svg: '<svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="5"/><path d="M20 6v4M20 30v4M6 20h4M30 20h4M10.1 10.1l2.8 2.8M27.1 27.1l2.8 2.8M29.9 10.1l-2.8 2.8M12.9 27.1l-2.8 2.8"/></svg>',
-      background: 'You need to find a secret 4-digit code with no repeated numbers. You only get 6 tries.',
+      background: 'You need to find a secret 4-digit code with no repeated numbers. You only get 5 tries.',
       override: 'Enter 4 digits and press ENT. Green = right number & spot, Yellow = right number in wrong spot, Red = not in the code.',
       clue: 'Try two guesses with different numbers first (like 1234 and 5678) to quickly find which numbers are used.'
     },
@@ -119,10 +146,10 @@
     gameEndedForTeam: false,
     endedAtMs: 0,
 
-    // Level 1: Airlock Safe (6 attempts)
-    safeCode: ['5', '8', '2', '4'],
+    // Level 1: Airlock Safe (5 attempts)
+    safeCode: generateSafeCodeArray(),
     currentDigits: [],
-    attemptsLeft: 6,
+    attemptsLeft: 5,
     safeCracked: false,
 
     // Level 2: Ephemera Riddle Dials (4 attempts)
@@ -153,8 +180,10 @@
     fuseBoxOpen: false,
     fuseCountdown: 60,
     fuseTimerInterval: null,
+    fuseBoxOpenTimer: null,
     wireCutAttemptsLeft: 2,
-    wireCut: false
+    wireCut: false,
+    wireCutFinishTimer: null
   };
 
   // ==========================================
@@ -258,6 +287,7 @@
       elapsedSeconds: State.elapsedSeconds,
       maxUnlockedLevel: State.maxUnlockedLevel,
       purchasedHints: Array.from(State.purchasedHints),
+      safeCode: Array.isArray(State.safeCode) ? State.safeCode.join('') : '',
       attemptsLeft: State.attemptsLeft,
       riddleAttemptsLeft: State.riddleAttemptsLeft,
       weighsRemaining: State.weighsRemaining,
@@ -336,6 +366,23 @@
     }
   }
 
+  function isFullscreenSupported() {
+    if (typeof document === 'undefined' || !document.documentElement) return false;
+    const el = document.documentElement;
+    const apiPresent = Boolean(
+      typeof el.requestFullscreen === 'function' ||
+      typeof el.webkitRequestFullscreen === 'function' ||
+      typeof el.mozRequestFullScreen === 'function' ||
+      typeof el.msRequestFullscreen === 'function'
+    );
+    const enabledFlag =
+      document.fullscreenEnabled !== false &&
+      document.webkitFullscreenEnabled !== false &&
+      document.mozFullScreenEnabled !== false &&
+      document.msFullscreenEnabled !== false;
+    return apiPresent && enabledFlag;
+  }
+
   function isDocumentFullscreen() {
     if (typeof document === 'undefined') return false;
     return Boolean(
@@ -348,12 +395,15 @@
 
   function isConsolePlayable() {
     if (!State.teamEntered || State.gameEndedForTeam || State.hostLocked) return false;
-    if (State.proctorStrict && (!isDocumentFullscreen() || State.proctorAckPending)) return false;
+    if (State.proctorStrict) {
+      if (State.proctorAckPending) return false;
+      if (isFullscreenSupported() && !isDocumentFullscreen()) return false;
+    }
     return true;
   }
 
   async function requestGameFullscreen() {
-    if (typeof document === 'undefined' || !document.documentElement) return;
+    if (!isFullscreenSupported()) return;
     const el = document.documentElement;
     State.fullscreenTransitionAt = Date.now();
     try {
@@ -373,6 +423,7 @@
       !State.gameEndedForTeam &&
       !State.hostLocked &&
       State.proctorStrict &&
+      isFullscreenSupported() &&
       !isDocumentFullscreen() &&
       !State.proctorAckPending
     );
@@ -731,13 +782,24 @@
 
   function resetConsoleToLevelOne() {
     State.gameEndedForTeam = false;
+    State.endedAtMs = 0;
     State.proctorAckPending = false;
+    State.lastTabEventAt = 0;
+    State.fullscreenTransitionAt = 0;
+    State.lbPage = 1;
+    State.waitPage = 1;
     clearInterval(State.fuseStage1TimerInterval);
     State.fuseStage1TimerInterval = null;
     clearInterval(State.fuseTimerInterval);
     State.fuseTimerInterval = null;
+    clearTimeout(State.fuseBoxOpenTimer);
+    State.fuseBoxOpenTimer = null;
+    clearTimeout(State.wireCutFinishTimer);
+    State.wireCutFinishTimer = null;
     const waitEl = document.getElementById('endGameWaitOverlay');
     if (waitEl) waitEl.style.display = 'none';
+    const sealModal = document.getElementById('sealModalOverlay');
+    if (sealModal) sealModal.style.display = 'none';
 
     State.currentLevel = 1;
     State.maxUnlockedLevel = 1;
@@ -746,17 +808,72 @@
     State.purchasedHints.clear();
     State.hintsPaidCount = 0;
     State.elapsedSeconds = 0;
+    State.startTime = Date.now();
     State.tabSwitchWarnings = 0;
+
+    // Reset Level 1 state & UI
+    State.safeCode = generateSafeCodeArray();
     State.safeCracked = false;
-    State.attemptsLeft = 6;
+    State.attemptsLeft = 5;
     State.currentDigits = [];
+    renderSafeSlots();
+    const vaultDoor = document.getElementById('vaultDoor');
+    if (vaultDoor) vaultDoor.classList.remove('unlocked');
+    const vaultHist = document.getElementById('vaultHistory');
+    if (vaultHist) vaultHist.innerHTML = '<div class="empty-log-note">No guesses tested yet.</div>';
+    setInlineMessage('safeFeedbackLine', 'Type on the buttons or your keyboard (0\u20139, Backspace, Enter).', '');
+
+    // Reset Level 2 state & UI
     State.riddleSolved = false;
     State.riddleAttemptsLeft = 2;
     State.tumblerIndices = [0, 0, 0];
+    const dial1 = document.getElementById('dialVal1');
+    const dial2 = document.getElementById('dialVal2');
+    const dial3 = document.getElementById('dialVal3');
+    if (dial1) dial1.textContent = State.tumbler1Options[0];
+    if (dial2) dial2.textContent = State.tumbler2Options[0];
+    if (dial3) dial3.textContent = State.tumbler3Options[0];
+    setInlineMessage('riddleFeedback', 'Pick all 3 answers, then click Check Answer.', '');
+
+    // Reset Level 3 state & UI
     State.cellFound = false;
     State.weighsRemaining = 2;
     State.weighLogs = [];
     State.cellDeclareAttemptsLeft = 2;
+    State.cellPositions = {
+      A: 'table', B: 'table', C: 'table', D: 'table',
+      E: 'table', F: 'table', G: 'table', H: 'table'
+    };
+    updateDeskCellsDisplay();
+    const beam = document.getElementById('scaleBeamGroup');
+    if (beam) beam.setAttribute('class', 'scale-beam-group even');
+    setInlineMessage('scaleResultPill', 'Click cells on the right to place them on a pan, then click Weigh Pans.', '');
+    const weighRows = document.getElementById('weighHistoryRows');
+    if (weighRows) weighRows.innerHTML = '<span class="wh-empty">No weighs yet.</span>';
+    const poisonSelect = document.getElementById('poisonSelectBox');
+    if (poisonSelect) poisonSelect.value = '';
+    setInlineMessage('scaleDeclareMsg', '', '');
+
+    // Reset Level 4 state & UI
+    State.assignedColors = { 1: '', 2: '', 3: '', 4: '' };
+    for (let slot = 1; slot <= 4; slot++) {
+      const picker = document.getElementById(`picker${slot}`);
+      if (picker) {
+        picker.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('selected'));
+      }
+      const chosenEl = document.getElementById(`chosenColor${slot}`);
+      if (chosenEl) {
+        chosenEl.textContent = 'Unassigned';
+        chosenEl.style.color = '';
+      }
+    }
+    setInlineMessage('fuseStage1Feedback', '', '');
+    const plaqueDrawer = document.getElementById('plaqueDrawer');
+    if (plaqueDrawer) plaqueDrawer.style.display = 'none';
+    for (let w = 1; w <= 4; w++) {
+      const cable = document.getElementById(`cable${w}`);
+      if (cable) cable.classList.remove('severed');
+    }
     State.fuseBoxOpen = false;
     State.fuseLatchAttemptsLeft = 2;
     State.fuseStage1Countdown = 180;
@@ -764,6 +881,8 @@
     State.wireCut = false;
     State.wireCutAttemptsLeft = 2;
     renderFuseStage1Countdown();
+    renderFuseCountdown();
+    setInlineMessage('wireCutFeedback', 'Click one wire to cut it. Wrong cuts lose 15 seconds.', '');
 
     for (let i = 1; i <= 4; i++) {
       const key = `seal${i}`;
@@ -791,6 +910,7 @@
         note.classList.remove('done');
         note.innerHTML = `<span class="box-mark"></span> ${SEAL_LEDGER_LABELS[i] || `0${i}. Sealed`}`;
       }
+      setInlineMessage(`hintStatus${i}`, '', '');
       [1, 2].forEach((hNum) => {
         const hBox = document.getElementById(`hintBox${i}_${hNum}`);
         const hBtn = document.getElementById(`btnHint${i}_${hNum}`);
@@ -816,7 +936,7 @@
     const clockEl = document.getElementById('escapeClockDisplay');
     if (clockEl) clockEl.textContent = '00:00';
     const safeAtt = document.getElementById('safeAttemptsRemaining');
-    if (safeAtt) safeAtt.textContent = '6 / 6';
+    if (safeAtt) safeAtt.textContent = '5 / 5';
     const ridAtt = document.getElementById('riddleAttemptsRemaining');
     if (ridAtt) ridAtt.textContent = '2 / 2';
     const weighEl = document.getElementById('deskWeighsRemaining');
@@ -864,17 +984,34 @@
     }
 
     // 3. Restore remaining station attempt limits
-    if (cleared >= 1) State.safeCracked = true;
-    if (typeof data.attemptsLeft === 'number') State.attemptsLeft = Math.max(0, Math.min(6, data.attemptsLeft));
+    if (cleared >= 1) {
+      State.safeCracked = true;
+      const vaultDoor = document.getElementById('vaultDoor');
+      if (vaultDoor) vaultDoor.classList.add('unlocked');
+      const safeMemo = document.getElementById('safeUnlockedMemo');
+      if (safeMemo) safeMemo.style.display = 'flex';
+      setInlineMessage('safeFeedbackLine', 'Correct code! Level 1 unlocked.', 'ok');
+    }
+    if (typeof data.attemptsLeft === 'number') State.attemptsLeft = Math.max(0, Math.min(5, data.attemptsLeft));
     const safeAtt = document.getElementById('safeAttemptsRemaining');
-    if (safeAtt) safeAtt.textContent = `${State.attemptsLeft} / 6`;
+    if (safeAtt) safeAtt.textContent = `${State.attemptsLeft} / 5`;
 
-    if (cleared >= 2) State.riddleSolved = true;
+    if (cleared >= 2) {
+      State.riddleSolved = true;
+      const lvl2Memo = document.getElementById('lvl2UnlockedDossier');
+      if (lvl2Memo) lvl2Memo.style.display = 'flex';
+      setInlineMessage('riddleFeedback', 'All 3 answers matched! Gate unlocked.', 'ok');
+    }
     if (typeof data.riddleAttemptsLeft === 'number') State.riddleAttemptsLeft = Math.max(0, Math.min(2, data.riddleAttemptsLeft));
     const ridAtt = document.getElementById('riddleAttemptsRemaining');
     if (ridAtt) ridAtt.textContent = `${State.riddleAttemptsLeft} / 2`;
 
-    if (cleared >= 3) State.cellFound = true;
+    if (cleared >= 3) {
+      State.cellFound = true;
+      const lvl3Memo = document.getElementById('lvl3UnlockedDossier');
+      if (lvl3Memo) lvl3Memo.style.display = 'flex';
+      setInlineMessage('scaleDeclareMsg', 'Correct! Cell C is the heavy cell (120 g).', 'ok');
+    }
     if (typeof data.weighsRemaining === 'number') State.weighsRemaining = Math.max(0, Math.min(2, data.weighsRemaining));
     const weighEl = document.getElementById('deskWeighsRemaining');
     if (weighEl) weighEl.textContent = `${State.weighsRemaining} / 2`;
@@ -884,7 +1021,17 @@
     const declEl = document.getElementById('scaleDeclareAttempts');
     if (declEl) declEl.textContent = `${State.cellDeclareAttemptsLeft} / 2`;
 
-    if (cleared >= 4) State.wireCut = true;
+    if (cleared >= 4) {
+      State.wireCut = true;
+      State.fuseBoxOpen = true;
+      const outer = document.getElementById('fuseBoxOuterShell');
+      const inner = document.getElementById('fuseBoxInnerChamber');
+      if (outer) outer.style.display = 'none';
+      if (inner) inner.style.display = 'flex';
+      const cable4 = document.getElementById('cable4');
+      if (cable4) cable4.classList.add('severed');
+      setInlineMessage('wireCutFeedback', 'Safe wire cut!', 'ok');
+    }
     if (typeof data.fuseLatchAttemptsLeft === 'number') {
       State.fuseLatchAttemptsLeft = Math.max(0, Math.min(2, data.fuseLatchAttemptsLeft));
     }
@@ -925,6 +1072,8 @@
   }
 
   function activateAuthenticatedTeam(teamData, gameState) {
+    const prevTeamId = State.teamId;
+    const prevSafeCode = parseSafeCodeArray(State.safeCode);
     resetConsoleToLevelOne();
 
     if (gameState) {
@@ -932,6 +1081,14 @@
     }
 
     State.teamId = sanitizeTeamId(teamData.teamId || makeCanonicalTeamId(teamData.teamName));
+    const parsedSafeCode = parseSafeCodeArray(teamData.safeCode);
+    if (parsedSafeCode) {
+      State.safeCode = parsedSafeCode;
+    } else if (State.teamId === prevTeamId && prevSafeCode) {
+      State.safeCode = prevSafeCode;
+    } else {
+      State.safeCode = generateSafeCodeArray();
+    }
     State.teamName = String(teamData.teamName || '').trim();
     State.teamMembers = String(teamData.members || '').trim();
     State.teamCode = String(teamData.teamCode || State.teamCode || 'TEAM');
@@ -1043,7 +1200,8 @@
         elapsedSeconds: 0,
         maxUnlockedLevel: 1,
         purchasedHints: [],
-        attemptsLeft: 6,
+        safeCode: generateSafeCodeArray().join(''),
+        attemptsLeft: 5,
         riddleAttemptsLeft: 2,
         weighsRemaining: 2,
         cellDeclareAttemptsLeft: 2,
@@ -1281,6 +1439,8 @@
     State.teamEntered = false;
     State.proctorAckPending = false;
     State.gameEndedForTeam = false;
+    State.lastSubmittedEntry = null;
+    State.endedAtMs = 0;
     State.teamId = `t_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     State.teamName = 'Pending Check-In';
     State.teamMembers = '';
@@ -1294,6 +1454,13 @@
     State.timerInterval = null;
     State.fuseStage1TimerInterval = null;
     State.fuseTimerInterval = null;
+
+    const waitSearchEl = document.getElementById('waitSearchInput');
+    const lbSearchEl = document.getElementById('lbSearchInput');
+    const lbFilterEl = document.getElementById('lbStatusFilter');
+    if (waitSearchEl) waitSearchEl.value = '';
+    if (lbSearchEl) lbSearchEl.value = '';
+    if (lbFilterEl) lbFilterEl.value = 'ALL';
 
     if (typeof document !== 'undefined' && isDocumentFullscreen() && typeof document.exitFullscreen === 'function') {
       try { document.exitFullscreen(); } catch (_) {}
@@ -2358,15 +2525,15 @@
     } else {
       State.attemptsLeft--;
       playVaultSfx('error');
-      document.getElementById('safeAttemptsRemaining').textContent = `${State.attemptsLeft} / 6`;
+      document.getElementById('safeAttemptsRemaining').textContent = `${State.attemptsLeft} / 5`;
 
       if (State.attemptsLeft <= 0) {
         setInlineMessage('safeFeedbackLine', 'Out of tries — lock sealed.', 'err');
-        finishTeamRun('FAILED', 'Level 1: Used all 6 tries');
+        finishTeamRun('FAILED', 'Level 1: Used all 5 tries');
       } else {
         setInlineMessage(
           'safeFeedbackLine',
-          `${greens} right spot, ${ambers} wrong spot. ${State.attemptsLeft} tries left.`,
+          `${greens} right spot, ${ambers} wrong spot. ${State.attemptsLeft} ${State.attemptsLeft === 1 ? 'try' : 'tries'} left.`,
           'warn'
         );
         upsertTeamRecord('ACTIVE', `Level 1 try (${State.attemptsLeft} left)`);
@@ -2652,8 +2819,10 @@
       playVaultSfx('unlock');
       setInlineMessage('fuseStage1Feedback', 'Correct colors! Opening wire box...', 'ok');
 
-      setTimeout(() => {
-        if (State.gameEndedForTeam) return;
+      clearTimeout(State.fuseBoxOpenTimer);
+      State.fuseBoxOpenTimer = setTimeout(() => {
+        State.fuseBoxOpenTimer = null;
+        if (!State.teamEntered || State.gameEndedForTeam || !State.fuseBoxOpen) return;
         document.getElementById('fuseBoxOuterShell').style.display = 'none';
         document.getElementById('fuseBoxInnerChamber').style.display = 'flex';
         startFuseCountdown();
@@ -2757,7 +2926,10 @@
         'ok'
       );
 
-      setTimeout(() => {
+      clearTimeout(State.wireCutFinishTimer);
+      State.wireCutFinishTimer = setTimeout(() => {
+        State.wireCutFinishTimer = null;
+        if (!State.teamEntered || State.gameEndedForTeam || !State.wireCut) return;
         finishTeamRun('ESCAPED', `Escaped all 4 levels with ${State.fuseCountdown}s left`);
       }, 750);
     } else {

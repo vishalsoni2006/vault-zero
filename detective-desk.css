@@ -47,6 +47,7 @@ body.desk-body {
 
 button {
   font-family: inherit;
+  touch-action: manipulation;
 }
 
 /* Restrained Overhead Lamp Pool */
@@ -55,7 +56,7 @@ button {
   top: -40px;
   left: 50%;
   transform: translateX(-50%);
-  width: 960px;
+  width: min(960px, 100vw);
   height: 760px;
   background: radial-gradient(ellipse at top, rgba(247, 214, 148, 0.12) 0%, rgba(196, 138, 56, 0.05) 48%, transparent 72%);
   pointer-events: none;
@@ -2114,6 +2115,8 @@ button {
 .lb-table-wrap {
   max-height: 210px;
   overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid #252932;
   border-radius: 4px;
 }
@@ -2132,12 +2135,14 @@ button {
   text-align: left;
   padding: 7px 10px;
   border-bottom: 1px solid #2c313b;
+  white-space: nowrap;
 }
 
 .lb-table td {
   padding: 7px 10px;
   border-bottom: 1px solid #20242c;
   color: var(--vellum);
+  white-space: nowrap;
 }
 
 .lb-table tr.lb-row-mine {
@@ -2275,9 +2280,10 @@ button {
   border-radius: 8px;
   max-width: 620px;
   width: 100%;
+  max-height: 92dvh;
+  overflow-y: auto;
   box-shadow: 0 28px 65px rgba(0, 0, 0, 0.85);
   position: relative;
-  overflow: hidden;
   animation: modalPop 0.2s ease;
 }
 
@@ -2420,6 +2426,7 @@ button {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* Victory Window */
@@ -2986,5 +2993,495 @@ button {
   .vault-intro-overlay.is-playing .vz-ring-inner {
     animation: none !important;
     opacity: 0.88 !important;
+  }
+}
+
+/* ================= MOBILE & TABLET RESPONSIVENESS ================= */
+@media (hover: none) {
+  .wire-channel .cut-indicator {
+    opacity: 0.88;
+  }
+}
+
+@media (max-width: 900px) {
+  .desk-nav-bar {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+
+  .case-level-tabs {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .level-tab {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 11.5px;
+    min-width: 0;
+  }
+
+  .tab-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-right-stats {
+    margin-left: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lamp-shade-fixture {
+    width: 150px;
+    height: 54px;
+    top: -40px;
+    opacity: 0.65;
+  }
+
+  .desk-nav-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .case-heading {
+    font-size: 16px;
+  }
+
+  .nav-right-stats {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+  }
+
+  .telemetry-readout {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 5px 8px;
+    gap: 5px;
+  }
+
+  .leaderboard-nav-btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .blueprints-shelf {
+    padding: 10px 12px 6px;
+  }
+
+  .cards-fan-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .folio-card {
+    width: 100%;
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .folio-card:nth-child(1),
+  .folio-card:nth-child(2),
+  .folio-card:nth-child(3),
+  .folio-card:nth-child(4) {
+    transform: none;
+  }
+
+  .folio-emblem {
+    padding: 2px 0;
+  }
+
+  .folio-emblem svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .folio-meta strong {
+    font-size: 12px;
+  }
+
+  .folio-meta small {
+    font-size: 10.5px;
+  }
+
+  .desk-main-surface {
+    padding: 10px 12px 24px;
+    gap: 14px;
+  }
+
+  .workbench-stage {
+    padding: 16px 14px;
+    border-radius: 8px;
+  }
+
+  .screw {
+    width: 8px;
+    height: 8px;
+  }
+
+  .screw.tl { top: 7px; left: 7px; }
+  .screw.tr { top: 7px; right: 7px; }
+  .screw.bl { bottom: 7px; left: 7px; }
+  .screw.br { bottom: 7px; right: 7px; }
+
+  .chamber-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .chamber-header h2 {
+    font-size: 19px;
+  }
+
+  .paid-hints-actions {
+    width: 100%;
+  }
+
+  .hint-buy-btn {
+    flex: 1 1 calc(50% - 4px);
+    text-align: center;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+
+  .chamber-brief {
+    font-size: 13px;
+  }
+
+  .lamp-legend {
+    margin-left: 0;
+    margin-right: 10px;
+    margin-top: 4px;
+  }
+
+  .chamber-cleared-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .chamber-cleared-card .desk-action-btn {
+    width: 100%;
+  }
+
+  /* Level 1 Mobile */
+  .vault-metal-casing,
+  .safe-console-unit {
+    padding: 12px;
+  }
+
+  .vault-history-display {
+    min-height: 120px;
+    max-height: 210px;
+    padding: 8px;
+  }
+
+  .guess-slots-grid {
+    gap: 5px;
+  }
+
+  .guess-slot {
+    padding: 4px 6px;
+  }
+
+  .led-digits-row {
+    gap: 8px;
+  }
+
+  .led-slot {
+    width: 44px;
+    height: 48px;
+    font-size: 20px;
+  }
+
+  .d-btn {
+    min-height: 46px;
+    padding: 10px;
+    font-size: 17px;
+  }
+
+  /* Level 2 Mobile */
+  .stone-inscription-panel {
+    padding: 10px;
+  }
+
+  .ancient-plaque-border {
+    padding: 12px;
+  }
+
+  .stanza-block {
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .stone-dials-console {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .tumblers-row {
+    gap: 6px;
+  }
+
+  .tumbler-unit {
+    padding: 8px 4px;
+    min-width: 0;
+  }
+
+  .tumbler-nav {
+    min-height: 36px;
+    padding: 7px 0;
+    font-size: 12px;
+  }
+
+  .tumbler-wheel {
+    height: 48px;
+  }
+
+  .dial-val {
+    font-size: clamp(9.5px, 2.7vw, 12px);
+    letter-spacing: 0.02em;
+    padding: 0 2px;
+    word-break: break-word;
+  }
+
+  /* Level 3 Mobile */
+  .scale-interactive-box,
+  .vials-rack-panel {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .balance-svg {
+    height: auto;
+    max-height: 165px;
+  }
+
+  .scale-btn-controls {
+    gap: 8px;
+  }
+
+  .weighs-badge {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .scale-btn-controls .desk-action-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 40px;
+  }
+
+  .vials-grid {
+    gap: 6px;
+  }
+
+  .vial-item {
+    padding: 9px 4px;
+  }
+
+  .select-submit-row {
+    flex-wrap: wrap;
+  }
+
+  .select-submit-row select {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .select-submit-row .desk-action-btn {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  /* Level 4 Mobile */
+  .fuse-box-outer-shell,
+  .fuse-box-inner-chamber {
+    padding: 12px;
+  }
+
+  .brass-riddle-plate {
+    padding: 12px 14px;
+  }
+
+  .fuse-color-entry-form {
+    padding: 12px;
+  }
+
+  .row-between {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .swatch-btn {
+    min-height: 36px;
+    padding: 7px 4px;
+  }
+
+  .inner-chamber-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .header-right-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .wires-terminal-bay {
+    padding: 10px;
+  }
+
+  .wires-slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .wire-channel {
+    padding: 10px 8px;
+    gap: 8px;
+  }
+
+  .wire-cable {
+    height: 92px;
+  }
+
+  .wire-cable.severed {
+    height: 42px;
+    margin-bottom: 50px;
+  }
+
+  .wire-cable.severed::after {
+    bottom: -32px;
+  }
+
+  /* Surrender & Modals Mobile */
+  .station-surrender-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .surrender-controls,
+  .surrender-confirm-group {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .suspect-modal-overlay {
+    padding: 10px;
+  }
+
+  .dossier-header-strip {
+    padding: 14px 16px;
+  }
+
+  .dossier-header-strip h2 {
+    font-size: 18px;
+  }
+
+  .login-body-box,
+  .victory-content-box,
+  .dossier-grid {
+    padding: 14px 16px;
+  }
+
+  .dossier-footer {
+    padding: 12px 16px;
+  }
+
+  .dossier-footer .desk-action-btn {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
+
+  .desk-text-input,
+  .lb-search-input,
+  .lb-filter-select {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .lb-controls-row {
+    gap: 6px;
+  }
+
+  .lb-search-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .lb-filter-select,
+  .lb-controls-row .lb-mini-btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+  }
+
+  .lb-table th,
+  .lb-table td {
+    padding: 6px 8px;
+    font-size: 10.5px;
+  }
+
+  .admin-announcement-bar {
+    padding: 8px 12px;
+    font-size: 11px;
+    flex-wrap: wrap;
+    text-align: center;
+  }
+
+  .vault-intro-crest-wrap {
+    width: 120px;
+    height: 120px;
+    margin-bottom: 16px;
+  }
+
+  .vault-intro-crest-card {
+    width: 116px;
+    height: 116px;
+  }
+
+  .vault-intro-svg {
+    width: 104px;
+    height: 104px;
+  }
+
+  .vault-intro-kicker,
+  .vault-intro-tagline,
+  .aic-intro-sub {
+    letter-spacing: 0.18em;
+  }
+
+  .vault-intro-title,
+  .aic-intro-title {
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (max-width: 520px) {
+  .case-level-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .color-dropdowns-row {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-mode-tabs {
+    grid-template-columns: 1fr;
   }
 }

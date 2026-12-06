@@ -611,4 +611,78 @@ button:disabled {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .admin-topbar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .topbar-right {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .topbar-right .btn-ghost,
+  .topbar-right .link-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .admin-main {
+    padding: 14px 12px 28px;
+    gap: 14px;
+  }
+
+  .control-deck,
+  .ops-card,
+  .standings-card {
+    padding: 14px;
+  }
+
+  .control-info {
+    min-width: 0;
+  }
+
+  .control-actions {
+    width: 100%;
+  }
+
+  .control-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .standings-tools {
+    width: 100%;
+  }
+
+  .admin-search {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .admin-select {
+    flex: 1 1 auto;
+    font-size: 16px;
+  }
+
+  .field-group input {
+    font-size: 16px;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 8px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .pagination-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }

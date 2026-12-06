@@ -62,7 +62,9 @@ module.exports = async function handler(req, res) {
       const gameState = normalizeGameState(gsRaw, eventEndedVal);
 
       const list = teamsObj && typeof teamsObj === 'object'
-        ? Object.values(teamsObj).filter((item) => item && typeof item === 'object' && item.teamId && item.teamName)
+        ? Object.values(teamsObj)
+            .filter((item) => item && typeof item === 'object' && item.teamId && item.teamName)
+            .map(({ safeCode, ...rest }) => rest)
         : [];
 
       res.setHeader('Cache-Control', 'public, s-maxage=2, stale-while-revalidate=5');

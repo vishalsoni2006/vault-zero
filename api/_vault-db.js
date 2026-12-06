@@ -64,6 +64,30 @@ function normalizePurchasedHints(val) {
   return val.filter((item) => typeof item === 'string' && allowed.has(item));
 }
 
+function generateRandomSafeCode() {
+  const evens = ['0', '2', '4', '6', '8'];
+  const allDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const lastDigit = evens[crypto.randomInt(evens.length)];
+  const pool = allDigits.filter((d) => d !== lastDigit);
+  const picked = [];
+  for (let i = 0; i < 3; i++) {
+    const idx = crypto.randomInt(pool.length);
+    picked.push(pool[idx]);
+    pool.splice(idx, 1);
+  }
+  picked.push(lastDigit);
+  return picked.join('');
+}
+
+function normalizeSafeCode(val) {
+  const raw = Array.isArray(val) && val.length === 4 ? val.join('') : val;
+  const str = String(raw || '').trim();
+  if (/^\d{4}$/.test(str) && new Set(str.split('')).size === 4) {
+    return str;
+  }
+  return '';
+}
+
 function normalizeGameState(rawState, rawEventEnded) {
   let status = rawState && VALID_GAME_STATES.has(rawState.status) ? rawState.status : 'WAITING';
   if ((!rawState || !rawState.status) && (rawEventEnded === true || rawEventEnded === 'true')) {
@@ -99,7 +123,8 @@ function buildTeamPayload(body, existing = {}) {
     elapsedSeconds: clampInt(body.elapsedSeconds ?? existing.elapsedSeconds, 0, 86400, 0),
     maxUnlockedLevel: clampInt(body.maxUnlockedLevel ?? existing.maxUnlockedLevel, 1, 4, 1),
     purchasedHints: normalizePurchasedHints(body.purchasedHints ?? existing.purchasedHints),
-    attemptsLeft: clampInt(body.attemptsLeft ?? existing.attemptsLeft, 0, 6, 6),
+    safeCode: normalizeSafeCode(existing.safeCode) || normalizeSafeCode(body.safeCode) || generateRandomSafeCode(),
+    attemptsLeft: clampInt(body.attemptsLeft ?? existing.attemptsLeft, 0, 5, 5),
     riddleAttemptsLeft: clampInt(body.riddleAttemptsLeft ?? existing.riddleAttemptsLeft, 0, 2, 2),
     weighsRemaining: clampInt(body.weighsRemaining ?? existing.weighsRemaining, 0, 2, 2),
     cellDeclareAttemptsLeft: clampInt(body.cellDeclareAttemptsLeft ?? existing.cellDeclareAttemptsLeft, 0, 2, 2),
@@ -117,7 +142,7 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
   const cleared = clampInt(team.sealsCleared, 0, 4, 0);
   const maxLvl = clampInt(team.maxUnlockedLevel, 1, 4, Math.min(4, cleared + 1));
   const fuseBoxOpen = Boolean(team.fuseBoxOpen);
-  const curSafeAtt = clampInt(team.attemptsLeft, 0, 6, 6);
+  const curSafeAtt = clampInt(team.attemptsLeft, 0, 5, 5);
   const curRidAtt = clampInt(team.riddleAttemptsLeft, 0, 2, 2);
   const curCellAtt = clampInt(team.cellDeclareAttemptsLeft, 0, 2, 2);
   const curWeighs = clampInt(team.weighsRemaining, 0, 2, 2);
@@ -132,7 +157,7 @@ function buildRevivedTeamPayload(team, now = Date.now()) {
     reason: `Given another chance by Admin (Level ${maxLvl})`,
     sealsCleared: cleared,
     maxUnlockedLevel: maxLvl,
-    attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 6 : curSafeAtt,
+    attemptsLeft: cleared < 1 && curSafeAtt <= 0 ? 5 : curSafeAtt,
     riddleAttemptsLeft: cleared < 2 && curRidAtt <= 0 ? 2 : curRidAtt,
     cellDeclareAttemptsLeft: cleared < 3 && curCellAtt <= 0 ? 2 : curCellAtt,
     weighsRemaining: cleared < 3 && curCellAtt <= 0 ? 2 : curWeighs,
@@ -205,6 +230,8 @@ module.exports = {
   sha256Hex,
   timingSafeHexEqual,
   normalizeGameState,
+  generateRandomSafeCode,
+  normalizeSafeCode,
   buildTeamPayload,
   buildRevivedTeamPayload,
   sortRecords,
