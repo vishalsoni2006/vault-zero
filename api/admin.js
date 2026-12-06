@@ -308,17 +308,12 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'reset') {
-      const [tRes, aRes] = await Promise.all([
-        fetch(withAuth(`${baseUrl}/vaultZero/teams.json?shallow=true`)),
-        fetch(withAuth(`${baseUrl}/vaultZero/auth.json?shallow=true`))
-      ]);
+      const tRes = await fetch(withAuth(`${baseUrl}/vaultZero/teams.json?shallow=true`));
       const tKeys = tRes.ok ? Object.keys((await tRes.json()) || {}) : [];
-      const aKeys = aRes.ok ? Object.keys((await aRes.json()) || {}) : [];
 
-      await Promise.all([
-        ...tKeys.map((k) => fetch(withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(k)}.json`), { method: 'DELETE' })),
-        ...aKeys.map((k) => fetch(withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(k)}.json`), { method: 'DELETE' }))
-      ]);
+      await Promise.all(
+        tKeys.map((k) => fetch(withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(k)}.json`), { method: 'DELETE' }))
+      );
 
       await writeGameState(baseUrl, {
         status: 'WAITING',
@@ -328,7 +323,7 @@ module.exports = async function handler(req, res) {
       });
 
       const snapshot = await fetchFullSnapshot(baseUrl);
-      return res.status(200).json({ ok: true, message: 'All teams cleared and game reset to Standby.', ...snapshot });
+      return res.status(200).json({ ok: true, message: 'All team progress cleared and game reset to Standby (team logins preserved).', ...snapshot });
     }
 
     if (action === 'changePassword') {

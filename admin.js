@@ -218,12 +218,11 @@
       return { ok: true, status: 200, data: { ok: true, message: 'Team removed.', ...(await fetchDirectSnapshot(baseUrl)) } };
     }
     if (action === 'reset') {
-      await Promise.all([
-        ...cur.teams.map((t) => fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(t.teamId)}.json`, { method: 'DELETE' })),
-        ...cur.teams.map((t) => fetch(`${baseUrl}/vaultZero/auth/${encodeURIComponent(t.teamId)}.json`, { method: 'DELETE' }))
-      ]);
+      await Promise.all(
+        cur.teams.map((t) => fetch(`${baseUrl}/vaultZero/teams/${encodeURIComponent(t.teamId)}.json`, { method: 'DELETE' }))
+      );
       await writeDirectGameState(baseUrl, { status: 'WAITING', startedAt: null, endedAt: null, proctorStrict: true, announcement: '', updatedAt: now });
-      return { ok: true, status: 200, data: { ok: true, message: 'All teams cleared and game reset.', ...(await fetchDirectSnapshot(baseUrl)) } };
+      return { ok: true, status: 200, data: { ok: true, message: 'All team progress cleared and game reset (team logins preserved).', ...(await fetchDirectSnapshot(baseUrl)) } };
     }
     if (action === 'changePassword') {
       const curHash = await window.VaultCrypto.sha256Hex(`${adminRec.salt}:${payload.currentPassword || ''}`);

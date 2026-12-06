@@ -104,7 +104,7 @@
     hostLocked: false,
     teamEntered: false,
     isAdminPreview: false,
-    authMode: 'register',
+    authMode: 'login',
     authSubmitting: false,
 
     firebaseUrl: '',
@@ -744,26 +744,21 @@
     return '';
   }
 
-  window.setTeamAuthMode = function (mode) {
-    State.authMode = mode === 'login' ? 'login' : 'register';
-    const isLogin = State.authMode === 'login';
+  window.setTeamAuthMode = function () {
+    State.authMode = 'login';
 
-    const tabReg = document.getElementById('tabAuthRegister');
-    const tabLogin = document.getElementById('tabAuthLogin');
     const heading = document.getElementById('teamAuthHeading');
     const pwLabel = document.getElementById('teamPasswordLabel');
     const pwInput = document.getElementById('teamPasswordInput');
     const submitBtn = document.getElementById('teamAuthSubmitBtn');
 
-    if (tabReg) tabReg.classList.toggle('active', !isLogin);
-    if (tabLogin) tabLogin.classList.toggle('active', isLogin);
-    if (heading) heading.textContent = isLogin ? 'Team Login' : 'Register Team';
-    if (pwLabel) pwLabel.textContent = isLogin ? 'PASSWORD *' : 'CREATE PASSWORD *';
+    if (heading) heading.textContent = 'Team Login';
+    if (pwLabel) pwLabel.textContent = 'PASSWORD *';
     if (pwInput) {
-      pwInput.placeholder = isLogin ? 'Enter your team password' : 'Minimum 4 characters';
+      pwInput.placeholder = 'Enter your team password';
       pwInput.value = '';
     }
-    if (submitBtn) submitBtn.textContent = isLogin ? 'Login & Resume' : 'Create Team & Begin';
+    if (submitBtn) submitBtn.textContent = 'Login & Begin';
     setInlineMessage('teamEntryFeedback', '', '');
   };
 
@@ -1151,51 +1146,47 @@
     window.refreshLeaderboardFromServer();
   }
 
-  async function directFirebaseAuth(action, teamName, password, members) {
+  async function directFirebaseAuth(action, teamName, password) {
     if (!State.firebaseUrl) {
       throw new Error('Server unavailable. Please check your connection.');
+    }
+    if (action !== 'login') {
+      return {
+        ok: false,
+        error: 'Team registration is closed. Please log in with your assigned team credentials.'
+      };
     }
     const teamId = makeCanonicalTeamId(teamName);
     const authUrl = `${State.firebaseUrl}/${State.authPath}/${encodeURIComponent(teamId)}.json`;
     const teamUrl = `${State.firebaseUrl}/${State.leaderboardPath}/${encodeURIComponent(teamId)}.json`;
 
-    if (action === 'register') {
-      const checkRes = await fetch(authUrl);
-      if (checkRes.ok) {
-        const existing = await checkRes.json();
-        if (existing !== null) {
-          return {
-            ok: false,
-            error: 'This team name is already registered. Switch to Login to continue.'
-          };
-        }
-      }
-      const salt = randomSaltHex();
-      const passwordHash = await sha256HexClient(`${salt}:${password}`);
-      const putAuth = await fetch(authUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teamId, teamName, salt, passwordHash, createdAt: Date.now() })
-      });
-      if (!putAuth.ok) {
-        return {
-          ok: false,
-          error: putAuth.status === 401 || putAuth.status === 403
-            ? 'Team name already exists. Use Login to continue.'
-            : 'Unable to register team right now.'
-        };
-      }
-      const initialTeam = {
+    const [aRes, tRes, gRes] = await Promise.all([
+      fetch(authUrl),
+      fetch(teamUrl),
+      fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
+    ]);
+    if (!aRes.ok) return { ok: false, error: 'Could not reach server.' };
+    const authData = await aRes.json();
+    if (!authData || !authData.salt || !authData.passwordHash) {
+      return { ok: false, error: 'Team not found. Only pre-registered teams can access the game.' };
+    }
+    const candidate = await sha256HexClient(`${authData.salt}:${password}`);
+    if (candidate !== authData.passwordHash) {
+      return { ok: false, error: 'Incorrect password for this team.' };
+    }
+    let teamData = tRes.ok ? await tRes.json() : null;
+    if (!teamData) {
+      teamData = {
         teamId,
-        teamName,
-        members,
-        teamCode: State.teamCode || 'TEAM',
+        teamName: authData.teamName || teamName,
+        members: authData.members || '',
+        teamCode: authData.teamCode || State.teamCode || 'TEAM',
         gameNumber: 3,
         gameName: 'Vault Zero',
         status: 'ACTIVE',
-        reason: 'Entered Station I',
+        reason: 'Signed in',
         sealsCleared: 0,
-        points: State.points,
+        points: STARTING_POINTS,
         hintsUsed: 0,
         elapsedSeconds: 0,
         maxUnlockedLevel: 1,
@@ -1206,53 +1197,27 @@
         weighsRemaining: 2,
         cellDeclareAttemptsLeft: 2,
         fuseLatchAttemptsLeft: 2,
+        fuseStage1Countdown: 180,
         fuseBoxOpen: false,
         fuseCountdown: 60,
         wireCutAttemptsLeft: 2,
+        tabWarnings: 0,
         updatedAt: Date.now()
       };
-      const [putTeam, gsRes] = await Promise.all([
-        fetch(teamUrl, {
+      try {
+        await fetch(teamUrl, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(initialTeam)
-        }),
-        fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
-      ]);
-      if (!putTeam.ok) {
-        return { ok: false, error: 'Failed to create team record.' };
-      }
-      const gsData = gsRes.ok ? await gsRes.json() : null;
-      State.storageMode = 'Firebase Direct';
-      return { ok: true, gameState: gsData || undefined, payload: initialTeam };
+          body: JSON.stringify(teamData)
+        });
+      } catch (_) {}
     }
-
-    const [aRes, tRes, gRes] = await Promise.all([
-      fetch(authUrl),
-      fetch(teamUrl),
-      fetch(`${State.firebaseUrl}/${State.gameStatePath}.json`)
-    ]);
-    if (!aRes.ok) return { ok: false, error: 'Could not reach server.' };
-    const authData = await aRes.json();
-    if (!authData || !authData.salt || !authData.passwordHash) {
-      return { ok: false, error: 'Team not found. Check spelling or register as a new team.' };
-    }
-    const candidate = await sha256HexClient(`${authData.salt}:${password}`);
-    if (candidate !== authData.passwordHash) {
-      return { ok: false, error: 'Incorrect password for this team.' };
-    }
-    const teamData = tRes.ok ? await tRes.json() : null;
     const gsData = gRes.ok ? await gRes.json() : null;
     State.storageMode = 'Firebase Direct';
     return {
       ok: true,
       gameState: gsData || undefined,
-      payload: teamData || {
-        teamId,
-        teamName: authData.teamName || teamName,
-        status: 'ACTIVE',
-        points: STARTING_POINTS
-      }
+      payload: teamData
     };
   }
 
@@ -1327,15 +1292,11 @@
     const enteredName = (nameEl ? nameEl.value : '').trim().slice(0, 40);
     const enteredPw = pwEl ? pwEl.value : '';
     const enteredMembers = '';
-    const action = State.authMode === 'login' ? 'login' : 'register';
+    const action = 'login';
     const looksAdmin = /^(vaultadmin|admin)$/i.test(enteredName);
 
     if (enteredName.length < 2) {
-      setInlineMessage('teamEntryFeedback', 'Please enter a valid team name (at least 2 characters).', 'warn');
-      return;
-    }
-    if (action === 'register' && !looksAdmin && (enteredPw.length < 4 || enteredPw.length > 64)) {
-      setInlineMessage('teamEntryFeedback', 'Create a password between 4 and 64 characters.', 'warn');
+      setInlineMessage('teamEntryFeedback', 'Please enter your assigned team name (at least 2 characters).', 'warn');
       return;
     }
     if (!enteredPw) {
@@ -1347,7 +1308,7 @@
     if (submitBtn) submitBtn.disabled = true;
     setInlineMessage(
       'teamEntryFeedback',
-      looksAdmin ? 'Verifying credentials...' : (action === 'register' ? 'Registering team...' : 'Signing in...'),
+      looksAdmin ? 'Verifying credentials...' : 'Signing in...',
       ''
     );
 

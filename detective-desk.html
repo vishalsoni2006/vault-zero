@@ -911,32 +911,28 @@
 
   </main>
 
-  <!-- Team Registration & Login Gate (Prompts team before starting or on refresh) -->
+  <!-- Team Login Gate (Only pre-registered teams in database can sign in) -->
   <div class="suspect-modal-overlay" id="teamEntryOverlay" style="display: flex;">
     <div class="dossier-modal-window" onclick="event.stopPropagation()">
       <div class="dossier-header-strip">
         <span class="dossier-badge">VAULT ZERO &middot; TEAM ACCESS</span>
-        <h2 id="teamAuthHeading">Register Team to Begin</h2>
+        <h2 id="teamAuthHeading">Team Login</h2>
       </div>
       <div class="login-body-box">
-        <div class="auth-mode-tabs" role="tablist" aria-label="Team Access Mode">
-          <button type="button" class="auth-tab-btn active" id="tabAuthRegister" onclick="setTeamAuthMode('register')">Register New Team</button>
-          <button type="button" class="auth-tab-btn" id="tabAuthLogin" onclick="setTeamAuthMode('login')">Team Login</button>
-        </div>
         <div class="login-input-grid">
           <div>
             <label class="d-label" for="teamNameInput">TEAM NAME *</label>
-            <input type="text" id="teamNameInput" class="desk-text-input" placeholder="e.g. Cipher Squad" maxlength="40" autocomplete="off">
+            <input type="text" id="teamNameInput" class="desk-text-input" placeholder="Enter your assigned team name" maxlength="40" autocomplete="off">
           </div>
           <div>
-            <label class="d-label" for="teamPasswordInput" id="teamPasswordLabel">CREATE PASSWORD *</label>
-            <input type="password" id="teamPasswordInput" class="desk-text-input" placeholder="Minimum 4 characters" maxlength="64" autocomplete="current-password">
+            <label class="d-label" for="teamPasswordInput" id="teamPasswordLabel">PASSWORD *</label>
+            <input type="password" id="teamPasswordInput" class="desk-text-input" placeholder="Enter your team password" maxlength="64" autocomplete="current-password">
           </div>
         </div>
         <div class="console-inline-msg" id="teamEntryFeedback"></div>
       </div>
       <div class="dossier-footer">
-        <button type="button" class="desk-action-btn primary" id="teamAuthSubmitBtn" onclick="submitTeamAuth()">Create Team &amp; Begin</button>
+        <button type="button" class="desk-action-btn primary" id="teamAuthSubmitBtn" onclick="submitTeamAuth()">Login &amp; Begin</button>
       </div>
     </div>
   </div>
@@ -1197,6 +1193,6 @@
 
   <script src="firebase-config.js"></script>
   <script src="vault-crypto.js?v=6"></script>
-  <script src="detective-desk.js?v=13"></script>
+  <script src="detective-desk.js?v=14"></script>
 </body>
 </html>

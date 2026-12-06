@@ -92,100 +92,10 @@ module.exports = async function handler(req, res) {
       const action = String(body.action || 'upsert');
 
       if (action === 'register') {
-        const teamName = String(body.teamName || '').trim().slice(0, 40);
-        const password = String(body.password || '');
-        if (teamName.length < 2) {
-          return res.status(400).json({ ok: false, error: 'Team name must be at least 2 characters.' });
-        }
-        if (password.length < 4 || password.length > 64) {
-          return res.status(400).json({ ok: false, error: 'Password must be 4 to 64 characters.' });
-        }
-
-        const gameState = await fetchGameState(baseUrl);
-        if (gameState.status === 'ENDED') {
-          return res.status(403).json({
-            ok: false,
-            error: 'This round has already been ended by the Admin.'
-          });
-        }
-
-        // Prevent teams from registering the reserved Admin username
-        try {
-          const admRes = await fetch(withAuth(`${baseUrl}/vaultZero/adminAuth.json`));
-          const admData = admRes.ok ? await admRes.json() : null;
-          const reserved = (admData && admData.username ? admData.username : 'vaultadmin').toLowerCase();
-          if (teamName.toLowerCase() === reserved || teamName.toLowerCase() === 'admin') {
-            return res.status(403).json({
-              ok: false,
-              error: 'That name is reserved for Admin access. Use Team / Admin Login or pick another team name.'
-            });
-          }
-        } catch (_) {}
-
-        const teamId = makeCanonicalTeamId(teamName);
-        const authUrl = withAuth(`${baseUrl}/vaultZero/auth/${encodeURIComponent(teamId)}.json`);
-        const existingAuthRes = await fetch(authUrl);
-        if (existingAuthRes.ok) {
-          const existingAuth = await existingAuthRes.json();
-          if (existingAuth !== null) {
-            return res.status(409).json({
-              ok: false,
-              error: 'This team name is already registered. Switch to Team Login and enter your password.'
-            });
-          }
-        }
-
-        const salt = crypto.randomBytes(8).toString('hex');
-        const passwordHash = sha256Hex(`${salt}:${password}`);
-        const authPayload = {
-          teamId,
-          teamName,
-          salt,
-          passwordHash,
-          createdAt: Date.now()
-        };
-
-        const putAuthRes = await fetch(authUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(authPayload)
+        return res.status(403).json({
+          ok: false,
+          error: 'Team registration is closed. Only pre-registered teams can log in.'
         });
-        if (putAuthRes.status === 401 || putAuthRes.status === 403) {
-          return res.status(409).json({
-            ok: false,
-            error: 'Team name already exists. Use Team Login to resume.'
-          });
-        }
-        if (!putAuthRes.ok) {
-          throw new Error(`Firebase auth write failed (${putAuthRes.status})`);
-        }
-
-        const initialTeam = buildTeamPayload({
-          teamId,
-          teamName,
-          members: body.members || '',
-          teamCode: body.teamCode || 'TEAM',
-          status: 'ACTIVE',
-          reason: gameState.status === 'LIVE' ? 'Registered & entered Station I' : 'Registered — Waiting for Host Start',
-          points: body.points ?? 500,
-          sealsCleared: 0,
-          hintsUsed: 0,
-          elapsedSeconds: 0,
-          maxUnlockedLevel: 1,
-          purchasedHints: []
-        });
-
-        const teamUrl = withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`);
-        const putTeamRes = await fetch(teamUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(initialTeam)
-        });
-        if (!putTeamRes.ok) {
-          throw new Error(`Firebase team write failed (${putTeamRes.status})`);
-        }
-
-        return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload: initialTeam });
       }
 
       if (action === 'login') {
@@ -228,7 +138,7 @@ module.exports = async function handler(req, res) {
 
           return res.status(404).json({
             ok: false,
-            error: 'Team not found. Check spelling or register as a new team.'
+            error: 'Team not found. Only pre-registered teams can access the game.'
           });
         }
 
@@ -244,9 +154,19 @@ module.exports = async function handler(req, res) {
         const payload = buildTeamPayload(rawTeam || {
           teamId,
           teamName: authData.teamName || teamName,
+          members: authData.members || '',
+          teamCode: authData.teamCode || 'TEAM',
           status: 'ACTIVE',
           points: 500
         });
+
+        if (!rawTeam) {
+          await fetch(withAuth(`${baseUrl}/vaultZero/teams/${encodeURIComponent(teamId)}.json`), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        }
 
         return res.status(200).json({ ok: true, mode: 'firebase-rtdb', gameState, payload });
       }
